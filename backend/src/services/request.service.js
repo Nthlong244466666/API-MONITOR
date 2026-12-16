@@ -71,7 +71,7 @@ export async function getRequest(userId, workspaceId, projectId, requestId) {
   });
 
   if (!request) throw requestNotFound();
-  return toPublicRequest(request);
+  return toPublicRequest(request, { includeQuery: true });
 }
 
 export async function createRequest(userId, workspaceId, projectId, data) {

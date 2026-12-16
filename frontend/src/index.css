@@ -2,26 +2,26 @@
 @import "@fontsource-variable/inter";
 @import "tailwindcss";
 
-/* API Monitor - Design System v1.2 */
+/* API Monitor - Design System v1.3 — Violet/Indigo Theme */
 @theme {
   /* Typography */
   --font-sans: "Inter Variable", Inter, system-ui, sans-serif;
 
   /* Background */
-  --color-surface: #090e1a;
-  --color-panel: #0f172a;
-  --color-panel-hover: #1e293b;
+  --color-surface: #0b0d1c;
+  --color-panel: #141a35;
+  --color-panel-hover: #222a4c;
 
   /* Border */
-  --color-line: #263244;
+  --color-line: #30385a;
 
   /* Text */
-  --color-ink: #e2e8f0;
-  --color-muted: #94a3b8;
+  --color-ink: #eceeff;
+  --color-muted: #a3accb;
 
   /* Brand */
-  --color-brand: #3b82f6;
-  --color-brand-hover: #2563eb;
+  --color-brand: #8b5cf6;
+  --color-brand-hover: #7c3aed;
 
   /* API Status */
   --color-up: #22c55e;
@@ -30,7 +30,7 @@
 
   /* Component Styles */
   --radius-card: 0.75rem;
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-card: 0 3px 18px rgb(4 4 20 / 0.24);
 }
 
 :root {
@@ -43,4 +43,111 @@ body {
   background-color: var(--color-surface);
   color: var(--color-ink);
   font-family: var(--font-sans);
+}
+
+/* Text selection follows the brand without changing semantic status colors. */
+::selection {
+  background: rgb(139 92 246 / 0.36);
+  color: #fff;
+}
+
+
+/* Global Gradient UI v2 — shared visual layer across all protected tabs.
+   No changes to business/status semantics or request execution logic. */
+:root {
+  --ambient-pink: rgba(215, 62, 181, 0.17);
+  --ambient-violet: rgba(125, 74, 243, 0.24);
+  --ambient-blue: rgba(54, 81, 189, 0.12);
+  --gradient-panel: linear-gradient(
+    136deg,
+    rgba(37, 29, 65, 0.95) 0%,
+    rgba(22, 25, 48, 0.98) 47%,
+    rgba(19, 23, 45, 0.97) 100%
+  );
+  --gradient-panel-soft: linear-gradient(
+    135deg,
+    rgba(47, 32, 75, 0.76),
+    rgba(21, 25, 49, 0.90) 55%,
+    rgba(16, 22, 43, 0.95)
+  );
+}
+
+body {
+  background:
+    radial-gradient(ellipse 75% 65% at 7% -16%, rgba(188, 55, 180, .24), transparent 72%),
+    radial-gradient(ellipse 66% 55% at 100% 10%, rgba(103, 60, 215, .19), transparent 73%),
+    #090b17;
+}
+
+.app-shell {
+  background: transparent;
+  isolation: isolate;
+}
+
+.app-main {
+  background:
+    radial-gradient(ellipse 65% 32% at 93% 3%, var(--ambient-violet), transparent 90%),
+    radial-gradient(ellipse 44% 27% at 4% 43%, var(--ambient-pink), transparent 94%),
+    radial-gradient(ellipse 63% 34% at 74% 96%, var(--ambient-blue), transparent 94%),
+    linear-gradient(180deg, rgba(12, 12, 27, .94), rgba(10, 12, 26, .97));
+  background-attachment: local;
+}
+
+/* Existing bg-panel / bg-panel/70 surfaces remain part of the design system.
+   Color is not removed: gradient is an additive paint layer. */
+.app-main .bg-panel,
+.app-main .bg-panel\/70 {
+  background-image: var(--gradient-panel);
+}
+
+.app-main .bg-panel\/70 {
+  background-image: var(--gradient-panel-soft);
+}
+
+.app-main .rounded-2xl.border {
+  box-shadow:
+    0 14px 38px rgba(2, 3, 16, .21),
+    inset 0 1px rgba(207, 181, 255, .055);
+}
+
+/* Cards from Dashboard and reusable UI primitives get the same subdued sheen. */
+.app-main .bg-gradient-to-br {
+  box-shadow:
+    0 12px 30px rgba(4, 3, 18, .24),
+    inset 0 1px rgba(210, 172, 255, .065);
+}
+
+/* Inputs and secondary buttons retain dark contrast, with visible focus. */
+.app-main :is(input, textarea, select):focus-visible {
+  outline: 2px solid rgba(173, 124, 255, .85);
+  outline-offset: 1px;
+}
+
+.app-main :is(button, a):focus-visible {
+  outline-color: #b69aff;
+}
+
+/* The sidebar is a quieter gradient so the content cards remain focal. */
+.app-shell > aside {
+  background-image: linear-gradient(
+    170deg,
+    rgba(27, 22, 51, .99),
+    rgba(18, 21, 43, .99) 53%,
+    rgba(24, 16, 44, .99)
+  );
+  box-shadow: 10px 0 40px rgba(3, 4, 16, .14);
+}
+
+.app-shell > aside nav a[aria-current="page"] {
+  background-image: linear-gradient(
+    100deg,
+    rgba(142, 83, 244, .23),
+    rgba(213, 70, 184, .10)
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-main, .app-shell > aside {
+    scroll-behavior: auto;
+  }
 }

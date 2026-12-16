@@ -96,11 +96,11 @@ export function validateTargetUrl(rawUrl) {
   return url;
 }
 
-export async function resolvePublicAddress(hostname, resolver = systemLookup) {
+export async function resolvePublicAddresses(hostname, resolver = systemLookup) {
   const host = hostname.replace(/^\[|\]$/g, '');
   if (isIP(host)) {
     if (!isPublicIp(host)) throw new UnsafeTargetError();
-    return { address: host, family: isIP(host) };
+    return [{ address: host, family: isIP(host) }];
   }
   let addresses;
   try { addresses = await resolver(host, { all: true, order: 'verbatim' }); }
@@ -108,5 +108,15 @@ export async function resolvePublicAddress(hostname, resolver = systemLookup) {
   if (!addresses.length || addresses.some(({ address }) => !isPublicIp(address))) {
     throw new UnsafeTargetError('DNS response contains non-public or invalid IP addresses');
   }
-  return addresses[0];
+  // Check every answer before selection; never fall back to an unvetted address.
+  // Prefer IPv4 when the host has both families (some Windows networks lack IPv6).
+  // Dedupe and cap attempts so a large DNS response cannot consume unbounded work.
+  const unique = new Map();
+  for (const item of addresses) unique.set(`${item.family}:${item.address}`, item);
+  return [...unique.values()].sort((a, b) => a.family === b.family ? 0 : a.family === 4 ? -1 : 1).slice(0, 8);
+}
+
+// Kept for existing callers and unit tests that expect one vetted address.
+export async function resolvePublicAddress(hostname, resolver = systemLookup) {
+  return (await resolvePublicAddresses(hostname, resolver))[0];
 }

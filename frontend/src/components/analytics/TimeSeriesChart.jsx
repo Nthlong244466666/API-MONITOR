@@ -16,12 +16,12 @@ const RIGHT = 20;
 const TOP = 20;
 const BOTTOM = 46;
 const SERIES_COLORS = {
-  successRatePercent: "#3b82f6",
+  successRatePercent: "#a78bfa",
   averageResponseTimeMs: "#b084fa",
   passedChecks: "#2dd4bf",
   failedChecks: "#fb7185",
   openedIncidents: "#fb7185",
-  resolvedIncidents: "#38bdf8",
+  resolvedIncidents: "#34d399",
 };
 const ANIMATABLE = Object.keys(SERIES_COLORS);
 const isMetric = (key) => key === "successRatePercent" || key === "averageResponseTimeMs";
@@ -148,7 +148,7 @@ export default function TimeSeriesChart({ title, description, points = [], range
       <div className="mt-4 flex min-h-5 flex-wrap gap-4" aria-label="Chú giải biểu đồ">
         {series.map((item) => (
           <span key={item.key} className="inline-flex items-center gap-2 text-xs text-muted">
-            <span className="size-2.5 rounded-full" style={{ backgroundColor: SERIES_COLORS[item.key] ?? "#60a5fa" }} />
+            <span className="size-2.5 rounded-full" style={{ backgroundColor: SERIES_COLORS[item.key] ?? "#8b5cf6" }} />
             {item.label}
           </span>
         ))}
@@ -159,8 +159,8 @@ export default function TimeSeriesChart({ title, description, points = [], range
             <defs>
               {series.map((item) => (
                 <linearGradient id={`${chartId}-${item.key}`} key={item.key} x1="0" x2="0" y1="0" y2="1">
-                  <stop offset="0%" stopColor={SERIES_COLORS[item.key] ?? "#60a5fa"} stopOpacity="0.23" />
-                  <stop offset="100%" stopColor={SERIES_COLORS[item.key] ?? "#60a5fa"} stopOpacity="0.015" />
+                  <stop offset="0%" stopColor={SERIES_COLORS[item.key] ?? "#8b5cf6"} stopOpacity="0.23" />
+                  <stop offset="100%" stopColor={SERIES_COLORS[item.key] ?? "#8b5cf6"} stopOpacity="0.015" />
                 </linearGradient>
               ))}
             </defs>
@@ -181,7 +181,7 @@ export default function TimeSeriesChart({ title, description, points = [], range
             ))}
             {series.map((item) => {
               const segments = getSegments(displayed, item.key, xFor, yFor);
-              const color = SERIES_COLORS[item.key] ?? "#60a5fa";
+              const color = SERIES_COLORS[item.key] ?? "#8b5cf6";
               return segments.map((segment, segmentIndex) => {
                 const path = asPath(segment);
                 const baseline = yFor(0);
