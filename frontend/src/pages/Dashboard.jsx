@@ -1,97 +1,167 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router";
-import { RefreshCw } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Activity, AlertTriangle, CheckCircle2, Layers3 } from "lucide-react";
 import PageHeader from "../components/layout/PageHeader";
-import Card from "../components/ui/Card";
-import BackendStatus from "../components/ui/BackendStatus";
 import MetricCard from "../components/analytics/MetricCard";
 import TimeSeriesChart from "../components/analytics/TimeSeriesChart";
 import RecentIncidents from "../components/analytics/RecentIncidents";
 import { useAuth } from "../contexts/AuthContext";
 import { createAnalyticsApi } from "../services/analyticsApi";
-import { formatInteger, formatPercent, formatMs, formatDateTime, parseDashboardData } from "../services/analyticsFormat";
+import { formatInteger, formatPercent, formatMs, parseDashboardData } from "../services/analyticsFormat";
 
 const ranges = [{ value: "24h", label: "24 giờ" }, { value: "7d", label: "7 ngày" }, { value: "30d", label: "30 ngày" }];
-const buttonStyle = "rounded-lg border border-line px-3 py-2 text-sm text-ink transition hover:bg-panel-hover focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-50";
 
 export default function Dashboard() {
   const { apiFetch } = useAuth();
   const api = useMemo(() => createAnalyticsApi(apiFetch), [apiFetch]);
   const [range, setRange] = useState("7d");
-  const [revision, setRevision] = useState(0);
-  const [state, setState] = useState({ loading: true, error: "", data: null, fetchedAt: null });
-  const refresh = useCallback(() => setRevision((v) => v + 1), []);
+  // Dữ liệu luôn đi kèm range: tránh response 7d xuất hiện khi người dùng đã chọn 24h.
+  const [state, setState] = useState({ range: null, data: null, signature: null, fetchedAt: null, error: "" });
 
   useEffect(() => {
     let active = true;
-    // Clear stale period data on range change / refresh; never display old metrics under new date filters.
-    setState({ loading: true, error: "", data: null, fetchedAt: null });
-    Promise.all([api.overview(range), api.trends(range), api.recentIncidents(range, 5)])
-      .then(([overview, trends, recent]) => {
+    let busy = false;
+    let pendingOnVisible = false;
+    let timer = null;
+
+    const cancelSchedule = () => {
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
+    };
+
+    // Self-scheduling: chỉ hẹn 5 giây SAU KHI request trước đã hoàn tất.
+    const schedule = () => {
+      cancelSchedule();
+      if (active && !document.hidden) timer = setTimeout(() => { void load(); }, 5_000);
+    };
+
+    async function load() {
+      if (!active || document.hidden || busy) return;
+      busy = true;
+      cancelSchedule();
+      try {
+        const [overview, trends, recent] = await Promise.all([
+          api.overview(range), api.trends(range), api.recentIncidents(range, 5),
+        ]);
         if (!active) return;
+        if (document.hidden) {
+          pendingOnVisible = true;
+          return;
+        }
+
         const data = parseDashboardData(overview, trends, recent);
-        setState({ loading: false, error: "", data, fetchedAt: new Date().toISOString() });
-      })
-      .catch((error) => {
-        if (active) setState({ loading: false, error: error?.message || "Không tải được Dashboard Analytics.", data: null, fetchedAt: null });
-      });
-    return () => { active = false; };
-  }, [api, range, revision]);
+        const signature = JSON.stringify(data);
+        const fetchedAt = new Date().toISOString();
+        setState((prev) => {
+          // Không setState lại khi response y hệt: hạn chế re-render và animation vô ích.
+          if (prev.range === range && prev.signature === signature && !prev.error) return prev;
+          return { range, data, signature, fetchedAt, error: "" };
+        });
+      } catch (error) {
+        if (active && !document.hidden) {
+          const message = error?.message || "Không thể cập nhật dữ liệu. Hệ thống sẽ tự thử lại.";
+          setState((prev) => {
+            if (prev.range === range && prev.error === message) return prev;
+            return {
+              range,
+              data: prev.range === range ? prev.data : null,
+              signature: prev.range === range ? prev.signature : null,
+              fetchedAt: prev.range === range ? prev.fetchedAt : null,
+              error: message,
+            };
+          });
+        } else if (active) {
+          pendingOnVisible = true;
+        }
+      } finally {
+        busy = false;
+        if (active && !document.hidden) {
+          if (pendingOnVisible) {
+            pendingOnVisible = false;
+            void load();
+          } else {
+            schedule();
+          }
+        }
+      }
+    }
 
-  useEffect(() => {
-    const timer = setInterval(() => { if (!document.hidden) refresh(); }, 60_000);
-    return () => clearInterval(timer);
-  }, [refresh]);
+    const onVisibility = () => {
+      cancelSchedule();
+      if (document.hidden) return;
+      if (busy) pendingOnVisible = true;
+      else void load(); // quay lại tab => đồng bộ ngay, không cần chờ 5 giây
+    };
 
-  const overview = state.data?.overview;
-  const points = state.data?.trends.points ?? [];
+    document.addEventListener("visibilitychange", onVisibility);
+    void load();
+    return () => {
+      active = false;
+      cancelSchedule();
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [api, range]);
+
+  const current = state.range === range ? state.data : null;
+  const currentError = state.range === range ? state.error : "";
+  const initialLoading = !current && !currentError;
+  const overview = current?.overview;
+  const points = current?.trends.points ?? [];
   const monitors = overview?.monitors;
   const checks = overview?.checks;
   const incidents = overview?.incidents;
-  const cards = [
-    { label: "Total Monitors", value: formatInteger(monitors?.total), color: "text-ink", detail: monitors ? `${formatInteger(monitors.enabled)} đang bật · ${formatInteger(monitors.disabled)} đã tắt` : "Tổng số Monitor hiện tại" },
-    { label: "APIs Up", value: formatInteger(monitors?.up), color: "text-up", detail: "Monitor đang bật với trạng thái UP" },
-    { label: "APIs Down", value: formatInteger(monitors?.down), color: "text-down", detail: "Monitor đang bật với trạng thái DOWN" },
-    { label: "Active Incidents", value: formatInteger(incidents?.open), color: "text-warning", detail: "Incident OPEN hiện tại" },
-    { label: "Check Success Rate", value: formatPercent(checks?.successRatePercent), color: "text-ink", detail: "Tỷ lệ lượt kiểm tra thành công; không phải SLA uptime" },
-    { label: "Average Latency", value: formatMs(checks?.averageResponseTimeMs), color: "text-ink", detail: "Trung bình responseTimeMs của các check có latency" },
-    { label: "Total Checks", value: formatInteger(checks?.total), color: "text-ink", detail: checks ? `${formatInteger(checks.passed)} PASS · ${formatInteger(checks.failed)} FAIL` : "Trong khoảng thời gian đã chọn" },
-    { label: "Incidents in Range", value: formatInteger(incidents?.openedInRange), color: "text-warning", detail: incidents ? `${formatInteger(incidents.resolvedInRange)} được giải quyết trong khoảng này` : "Sự cố mới trong khoảng thời gian" },
+  const primary = [
+    { label: "Total Monitors", value: formatInteger(monitors?.total), detail: monitors ? `${formatInteger(monitors.enabled)} đang bật · ${formatInteger(monitors.disabled)} đã tắt` : "Tổng số giám sát", icon: Layers3, color: "text-ink", accent: "border-brand/30" },
+    { label: "APIs Up", value: formatInteger(monitors?.up), detail: "API đang được giám sát và hoạt động", icon: CheckCircle2, color: "text-up", accent: "border-up/25" },
+    { label: "APIs Down", value: formatInteger(monitors?.down), detail: "API đang được giám sát và gặp lỗi", icon: Activity, color: "text-down", accent: "border-down/25" },
+    { label: "Active Incidents", value: formatInteger(incidents?.open), detail: "Sự cố chưa được giải quyết", icon: AlertTriangle, color: "text-warning", accent: "border-warning/25" },
+  ];
+  const secondary = [
+    { label: "Check Success Rate", value: formatPercent(checks?.successRatePercent), detail: "Tỷ lệ lượt kiểm tra thành công (không phải SLA)" },
+    { label: "Average Latency", value: formatMs(checks?.averageResponseTimeMs), detail: "Thời gian phản hồi trung bình" },
+    { label: "Total Checks", value: formatInteger(checks?.total), detail: checks ? `${formatInteger(checks.passed)} thành công · ${formatInteger(checks.failed)} thất bại` : "Trong khoảng đã chọn" },
+    { label: "Incidents in Range", value: formatInteger(incidents?.openedInRange), detail: "Sự cố phát sinh trong khoảng đã chọn" },
   ];
 
-  return <>
-    <PageHeader title="Dashboard" />
-    <div className="space-y-6">
-      <Card className="p-4 sm:p-5">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div><h2 className="text-sm font-semibold text-ink">Development Environment</h2><div className="mt-3"><BackendStatus /></div></div>
-          <div className="flex flex-wrap items-end gap-2">
-            <label className="flex flex-col gap-1 text-xs text-muted" htmlFor="dashboard-range">Thời gian thống kê
-              <select id="dashboard-range" value={range} onChange={(e) => setRange(e.target.value)} className="rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink focus:outline-brand">
-                {ranges.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
-              </select>
-            </label>
-            <button type="button" className={buttonStyle} onClick={refresh} disabled={state.loading} aria-label="Làm mới Dashboard"><RefreshCw size={16} className={state.loading ? "animate-spin" : ""} aria-hidden="true" /></button>
+  return (
+    <>
+      <PageHeader title="Dashboard" description="Tổng quan tình trạng API và hệ thống giám sát" />
+      <div className="space-y-5">
+        <section aria-label="Bộ lọc Dashboard" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-panel/70 p-3 sm:px-4">
+          <div className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-xl border border-line bg-surface p-1" role="group" aria-label="Khoảng thời gian thống kê">
+            {ranges.map((r) => (
+              <button key={r.value} type="button" aria-pressed={range === r.value} onClick={() => setRange(r.value)}
+                className={`rounded-lg px-3 py-2 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-brand ${range === r.value ? "bg-brand text-white shadow-sm" : "text-muted hover:bg-panel-hover hover:text-ink"}`}>
+                {r.label}
+              </button>
+            ))}
           </div>
-        </div>
-        <p className="mt-3 text-xs text-muted">{state.loading ? "Đang tải số liệu..." : state.fetchedAt ? `Cập nhật: ${formatDateTime(state.fetchedAt)} · Tự làm mới mỗi 60 giây` : "Chưa có lần cập nhật thành công"}</p>
-      </Card>
+        </section>
 
-      {state.error && <div role="alert" className="rounded-xl border border-down/40 bg-down/10 p-4 text-sm text-down"><p className="font-semibold">Không tải được Analytics</p><p className="mt-1">{state.error}</p><p className="mt-2">Kiểm tra Backend v2.2 đã cài đặt và đăng nhập còn hiệu lực, rồi nhấn Làm mới.</p><button type="button" className={`${buttonStyle} mt-3`} onClick={refresh}>Thử lại</button></div>}
+        {currentError && (
+          <section role="alert" className="rounded-xl border border-down/40 bg-down/10 p-4 text-sm text-down">
+            <p className="font-semibold">Không tải được dữ liệu thống kê</p>
+            <p className="mt-1">{currentError}</p>
+            <p className="mt-2">{current ? "Vẫn hiển thị số liệu gần nhất; Dashboard sẽ tự thử lại." : "Kiểm tra Backend, kết nối mạng và phiên đăng nhập. Dashboard sẽ tự thử lại."}</p>
+          </section>
+        )}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-live="polite">
-        {cards.map((card) => <MetricCard key={card.label} {...card} loading={state.loading} />)}
+        <section aria-label="Chỉ số trạng thái giám sát" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {primary.map((item) => <MetricCard key={item.label} {...item} loading={initialLoading} primary />)}
+        </section>
+
+        <section aria-label="Chỉ số thống kê" className="grid grid-cols-1 gap-3 rounded-2xl border border-line bg-panel/70 p-3 sm:grid-cols-2 lg:grid-cols-4">
+          {secondary.map((item) => <MetricCard key={item.label} {...item} loading={initialLoading} compact />)}
+        </section>
+
+        <section aria-label="Biểu đồ giám sát" className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+          <TimeSeriesChart key={`success-${range}`} title="Check Success Rate" description="Tỷ lệ lượt kiểm tra API thành công theo thời gian; khoảng trống là lúc không có dữ liệu." points={points} range={range} series={[{ key: "successRatePercent", label: "Thành công" }]} percent />
+          <TimeSeriesChart key={`latency-${range}`} title="Average Response Time" description="Độ trễ trung bình theo thời gian, tính bằng mili giây (ms)." points={points} range={range} series={[{ key: "averageResponseTimeMs", label: "Phản hồi (ms)" }]} />
+          <TimeSeriesChart key={`volume-${range}`} title="Monitor Check Volume" description="Số lượt kiểm tra API thành công và thất bại theo từng khoảng." points={points} range={range} series={[{ key: "passedChecks", label: "Thành công" }, { key: "failedChecks", label: "Thất bại" }]} integer />
+          <TimeSeriesChart key={`incidents-${range}`} title="Incident Trend" description="Theo dõi số sự cố mở mới và đã giải quyết theo thời gian." points={points} range={range} series={[{ key: "openedIncidents", label: "Sự cố mới" }, { key: "resolvedIncidents", label: "Đã giải quyết" }]} integer />
+        </section>
+        <RecentIncidents incidents={current?.recent.items ?? []} loading={initialLoading} />
+        <p className="text-xs text-muted">24 giờ: nhóm theo giờ · 7 ngày: nhóm mỗi 6 giờ · 30 ngày: nhóm theo ngày. Mốc thống kê được tính theo UTC.</p>
       </div>
-
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-        <TimeSeriesChart title="Check Success Rate" description="% MonitorChecks thành công theo từng khoảng. Điểm trống = không có lượt kiểm tra, không phải 0%." points={points} range={range} series={[{ key: "successRatePercent", label: "Successful checks" }]} percent />
-        <TimeSeriesChart title="Average Response Time" description="Response time trung bình mỗi khoảng; chỉ tính những check có responseTimeMs." points={points} range={range} series={[{ key: "averageResponseTimeMs", label: "Latency (ms)" }]} />
-        <TimeSeriesChart title="Monitor Check Volume" description="Số lần kiểm tra thành công/thất bại theo khoảng thời gian." points={points} range={range} series={[{ key: "passedChecks", label: "PASS" }, { key: "failedChecks", label: "FAIL" }]} integer />
-        <TimeSeriesChart title="Incident Trend" description="Số Incident mở mới và được giải quyết theo thời gian." points={points} range={range} series={[{ key: "openedIncidents", label: "Opened" }, { key: "resolvedIncidents", label: "Resolved" }]} integer />
-      </div>
-
-      <RecentIncidents incidents={state.data?.recent.items ?? []} loading={state.loading} />
-      <div className="flex flex-wrap justify-between gap-3 text-xs text-muted"><p>Khoảng 24h chia theo giờ · 7d chia theo 6 giờ · 30d chia theo ngày (UTC buckets).</p><div className="flex gap-4"><Link to="/monitors" className="text-brand hover:underline">Quản lý Monitors</Link><Link to="/incidents" className="text-brand hover:underline">Xem Incidents</Link></div></div>
-    </div>
-  </>;
+    </>
+  );
 }
