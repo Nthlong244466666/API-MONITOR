@@ -122,48 +122,48 @@ export default function ProjectRequests() {
 
   return (
     <>
-      <PageHeader title="API Library" />
+      <PageHeader title="API Library" description="Quản lý và kiểm thử API trong Project" />
       <div className="space-y-5">
         <Link to={projectBack} className="inline-flex items-center gap-2 text-sm text-muted hover:text-brand">
-          <ArrowLeft size={16} aria-hidden="true" /> Back to Project
+          <ArrowLeft size={16} aria-hidden="true" /> Về Project
         </Link>
         {error && <p role="alert" className="rounded-lg border border-down/40 bg-down/10 p-4 text-sm text-down">{error.message || "Could not load requests."}</p>}
         {notice && <p role="status" className="rounded-lg border border-up/40 bg-up/10 p-4 text-sm text-up">{notice}</p>}
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-brand/25 bg-gradient-to-r from-[#332044]/90 via-[#231C3B] to-panel p-5 sm:p-6">
           <div>
             <h2 className="text-lg font-semibold text-ink">{current ? context.project.name : "Project Requests"}</h2>
             <p className="mt-1 text-sm text-muted">{current ? `${context.workspace.name} · ${requests.length} saved requests` : "Saved HTTP requests"}</p>
           </div>
           <div className="flex gap-2">
             <button type="button" onClick={() => setReload((v) => v + 1)} disabled={loading || busy} className={buttonClass}>
-              <RefreshCw size={16} aria-hidden="true" /> Refresh
+              <RefreshCw size={16} aria-hidden="true" /> Tải lại
             </button>
             <button type="button" onClick={openCreate} disabled={loading || busy || !current}
               className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-50">
-              <Plus size={16} aria-hidden="true" /> New Request
+              <Plus size={16} aria-hidden="true" /> Tạo Request
             </button>
           </div>
         </div>
         {current && <div className="flex flex-col gap-3 sm:flex-row">
-          <label className="flex flex-1 items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2">
+          <label className="flex flex-1 items-center gap-2 rounded-xl border border-line bg-panel/70 px-4 py-3 focus-within:border-brand">
             <Search size={16} className="text-muted" aria-hidden="true" />
             <span className="sr-only">Search requests</span>
             <input type="search" value={search} onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search name or URL..." className="w-full bg-transparent text-sm text-ink outline-none placeholder:text-muted" />
+              placeholder="Tìm theo tên hoặc URL..." className="w-full bg-transparent text-sm text-ink outline-none placeholder:text-muted" />
           </label>
           <label className="flex items-center gap-2 text-sm text-muted">
             Method
             <select value={methodFilter} onChange={(event) => setMethodFilter(event.target.value)}
               className="rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-brand">
-              {methods.map((method) => <option key={method} value={method}>{method === "ALL" ? "All methods" : method}</option>)}
+              {methods.map((method) => <option key={method} value={method}>{method === "ALL" ? "Tất cả phương thức" : method}</option>)}
             </select>
           </label>
         </div>}
-        {loading ? <div role="status" className="rounded-xl border border-line p-8 text-center text-sm text-muted">Loading requests...</div> :
+        {loading ? <div role="status" className="rounded-xl border border-line p-8 text-center text-sm text-muted">Đang tải Requests...</div> :
           !current ? null : requests.length === 0 ?
-          <div className="rounded-xl border border-dashed border-line p-10 text-center text-sm text-muted">No saved requests yet. Click New Request to create one.</div> :
+          <div className="rounded-xl border border-dashed border-line p-10 text-center text-sm text-muted">Chưa có Request. Bấm Tạo Request để bắt đầu.</div> :
           filtered.length === 0 ?
-          <div className="rounded-xl border border-dashed border-line p-10 text-center text-sm text-muted">No requests match your search or filter.</div> :
+          <div className="rounded-xl border border-dashed border-line p-10 text-center text-sm text-muted">Không có Request phù hợp bộ lọc.</div> :
           <RequestTable requests={filtered} busy={busy} onEdit={openEdit} onDelete={openDelete} workspaceId={workspaceId} projectId={projectId} />}
       </div>
       {form && current && <RequestForm key={form.id ?? "new"} initialRequest={form.request} busy={busy} error={formError}

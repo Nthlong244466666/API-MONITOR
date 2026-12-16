@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
-import { ArrowLeft, FolderKanban, Plus, RefreshCw, Search } from "lucide-react";
+import { ArrowLeft, FolderKanban, Plus, RefreshCw, Search, Layers3 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { createWorkspaceProjectApi } from "../services/workspaceProjectApi";
 import PageHeader from "../components/layout/PageHeader";
@@ -126,12 +126,12 @@ export default function WorkspaceProjects() {
         const updated = await projectApi.update(actionWorkspaceId, editingId, data);
         ++requestRef.current;
         setProjects((previous) => previous.map((item) => item.id === editingId ? updated : item));
-        setNotice("Project updated successfully.");
+        setNotice("Đã cập nhật Project.");
       } else {
         const created = await projectApi.create(actionWorkspaceId, data);
         ++requestRef.current;
         setProjects((previous) => [created, ...previous.filter((item) => item.id !== created.id)]);
-        setNotice("Project created successfully.");
+        setNotice("Đã tạo Project.");
       }
       resetForm();
       setReload((value) => value + 1);
@@ -156,7 +156,7 @@ export default function WorkspaceProjects() {
       setProjects((previous) => previous.filter((item) => item.id !== target.id));
       setDeleteTarget(null);
       resetForm();
-      setNotice("Project deleted successfully.");
+      setNotice("Đã xóa Project.");
       setReload((value) => value + 1);
     } catch (err) {
       setDialogError(err);
@@ -168,48 +168,43 @@ export default function WorkspaceProjects() {
 
   return (
     <>
-      <PageHeader title="Projects" />
+      <PageHeader title="Projects" description="Tổ chức các dự án API theo không gian làm việc" />
       <div className="space-y-5">
-        <Link to="/workspaces" className="inline-flex items-center gap-2 text-sm text-muted hover:text-brand"><ArrowLeft size={16} /> Back to Workspaces</Link>
+        <Link to="/workspaces" className="inline-flex items-center gap-2 text-sm text-muted hover:text-brand"><ArrowLeft size={16} /> Về Workspaces</Link>
         {error && <div role="alert" className="rounded-lg border border-down/40 bg-down/10 p-4 text-sm text-down">{error.message || "Could not load projects."}{import.meta.env.DEV && error.code ? ` (${error.code})` : ""}</div>}
         {notice && <p role="status" className="rounded-lg border border-up/40 bg-up/10 p-4 text-sm text-up">{notice}</p>}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold text-ink">{isCurrent ? workspace.name : "Workspace Projects"}</h2>
-            <p className="mt-1 text-sm text-muted">{isCurrent ? `${visibleProjects.length}/${MAX_PROJECTS} projects` : loading ? "Loading workspace..." : "Workspace unavailable"}</p>
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-brand/25 bg-gradient-to-r from-[#332044]/90 via-[#231C3C] to-panel p-5 sm:p-6">
+          <div className="flex items-center gap-3">
+            <span className="rounded-xl bg-brand/15 p-3 text-brand"><Layers3 size={24}/></span>
+            <div><h2 className="text-xl font-semibold text-ink">{isCurrent ? workspace.name : "Workspace Projects"}</h2>
+            <p className="mt-1 text-sm text-muted">{isCurrent ? `${visibleProjects.length} / ${MAX_PROJECTS} dự án` : loading ? "Đang tải..." : "Workspace không khả dụng"}</p></div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={refresh} disabled={busy || loading} className={buttonClass}><RefreshCw size={16} /> Refresh</button>
-            <button type="button" onClick={startCreate} disabled={busy || loading || !isCurrent || atLimit} className={primaryClass}><Plus size={16} /> New Project</button>
+            <button type="button" onClick={refresh} disabled={busy || loading} className={buttonClass}><RefreshCw size={16} /> Tải lại</button>
+            <button type="button" onClick={startCreate} disabled={busy || loading || !isCurrent || atLimit} className={primaryClass}><Plus size={16} /> Tạo Project</button>
           </div>
         </div>
-        {atLimit && <p className="text-sm text-muted">This workspace has reached the limit of {MAX_PROJECTS} projects.</p>}
-        {formOpen && isCurrent && (
-          <ProjectForm
-            name={projectName}
-            description={description}
-            onNameChange={setProjectName}
-            onDescriptionChange={setDescription}
-            onSubmit={submitProject}
-            onCancel={resetForm}
-            editing={Boolean(editingProjectId)}
-            busy={busy}
-            atLimit={atLimit}
-          />
-        )}
+        {atLimit && <p className="text-sm text-muted">Workspace đã đạt giới hạn {MAX_PROJECTS} dự án.</p>}
+        {formOpen && isCurrent && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm" onMouseDown={(e)=>{if(e.target===e.currentTarget&&!busy)resetForm();}}>
+          <section role="dialog" aria-modal="true" aria-label={editingProjectId ? "Sửa Project" : "Tạo Project"} className="w-full max-w-xl">
+            <ProjectForm name={projectName} description={description} onNameChange={setProjectName}
+              onDescriptionChange={setDescription} onSubmit={submitProject} onCancel={resetForm}
+              editing={Boolean(editingProjectId)} busy={busy} atLimit={atLimit} />
+          </section>
+        </div>}
         {isCurrent && (
-          <label className="flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2">
+          <label className="flex items-center gap-2 rounded-xl border border-line bg-panel/70 px-4 py-3 focus-within:border-brand">
             <Search size={16} className="text-muted" />
-            <span className="sr-only">Search projects</span>
-            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search projects..." className="w-full bg-transparent text-sm text-ink outline-none placeholder:text-muted" />
+            <span className="sr-only">Tìm Project</span>
+            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm Project..." className="w-full bg-transparent text-sm text-ink outline-none placeholder:text-muted" />
           </label>
         )}
         {loading ? (
-          <div role="status" className="rounded-xl border border-line p-8 text-center text-sm text-muted">Loading projects...</div>
+          <div role="status" className="rounded-xl border border-line p-8 text-center text-sm text-muted">Đang tải Projects...</div>
         ) : isCurrent && visibleProjects.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-line p-10 text-center"><FolderKanban size={32} className="mx-auto mb-3 text-muted" /><p className="text-sm text-muted">No projects yet. Create your first project.</p></div>
+          <div className="rounded-xl border border-dashed border-line p-10 text-center"><FolderKanban size={32} className="mx-auto mb-3 text-muted" /><p className="text-sm text-muted">Chưa có Project. Hãy tạo dự án đầu tiên.</p></div>
         ) : isCurrent && filtered.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-line p-10 text-center text-sm text-muted">No projects match your search.</div>
+          <div className="rounded-xl border border-dashed border-line p-10 text-center text-sm text-muted">Không tìm thấy Project phù hợp.</div>
         ) : isCurrent ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {filtered.map((project) => <ProjectCard key={project.id} project={project} workspaceId={workspaceId} busy={busy} onEdit={startEdit} onDelete={(target) => { if (!busyRef.current) { setDialogError(null); setDeleteTarget(target); } }} />)}
@@ -218,9 +213,9 @@ export default function WorkspaceProjects() {
       </div>
       <ConfirmDialog
         open={Boolean(deleteTarget)}
-        title="Delete Project"
+        title="Xóa Project"
         name={deleteTarget?.name ?? ""}
-        description="This will permanently delete this project and all associated data."
+        description="Hành động này sẽ xóa vĩnh viễn Project và dữ liệu liên quan."
         loading={busy}
         error={dialogError}
         onClose={() => { if (!busyRef.current) { setDeleteTarget(null); setDialogError(null); } }}

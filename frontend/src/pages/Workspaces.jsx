@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
-import { FolderKanban, Plus, Pencil, Trash2, RefreshCw, X, ArrowRight } from "lucide-react";
+import { FolderKanban, Plus, Pencil, Trash2, RefreshCw, X, ArrowRight, Layers3, Check, Search } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { createWorkspaceProjectApi } from "../services/workspaceProjectApi";
 import PageHeader from "../components/layout/PageHeader";
-import Card from "../components/ui/Card";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 
 const MAX_WORKSPACES = 20;
@@ -19,6 +18,8 @@ export default function Workspaces() {
   const [selectedId, setSelectedId] = useState("");
   const [name, setName] = useState("");
   const [editing, setEditing] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
+  const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
@@ -30,6 +31,7 @@ export default function Workspaces() {
   const [dialogError, setDialogError] = useState(null);
 
   const selected = workspaces.find((item) => item.id === selectedId);
+  const filteredWorkspaces = workspaces.filter((item) => item.name.toLowerCase().includes(search.trim().toLowerCase()));
   const clearMessages = useCallback(() => { setError(null); setNotice(""); }, []);
 
   useEffect(() => {
@@ -57,21 +59,31 @@ export default function Workspaces() {
     setReload((value) => value + 1);
   }
 
-  function changeWorkspace(event) {
-    setSelectedId(event.target.value);
+  function changeWorkspace(workspaceId) {
+    setSelectedId(workspaceId);
     setEditing(false);
     setName("");
     clearMessages();
+  }
+
+  function startCreate() {
+    if (busyRef.current || workspaces.length >= MAX_WORKSPACES) return;
+    setEditing(false);
+    setName("");
+    clearMessages();
+    setFormOpen(true);
   }
 
   function startEdit() {
     if (!selected || busyRef.current) return;
     setEditing(true);
     setName(selected.name);
+    setFormOpen(true);
     clearMessages();
   }
 
   function cancelEdit() {
+    setFormOpen(false);
     setEditing(false);
     setName("");
   }
@@ -92,13 +104,13 @@ export default function Workspaces() {
         const updated = await workspaceApi.update(workspaceId, trimmed);
         ++requestRef.current;
         setWorkspaces((previous) => previous.map((item) => item.id === workspaceId ? { ...item, ...updated } : item));
-        setNotice("Workspace updated successfully.");
+        setNotice("Đã cập nhật Workspace.");
       } else {
         const created = await workspaceApi.create(trimmed);
         ++requestRef.current;
         setWorkspaces((previous) => [created, ...previous.filter((item) => item.id !== created.id)]);
         setSelectedId(created.id);
-        setNotice("Workspace created successfully.");
+        setNotice("Đã tạo Workspace.");
       }
       cancelEdit();
       setReload((value) => value + 1);
@@ -125,7 +137,7 @@ export default function Workspaces() {
       if (selectedId === target.id) setSelectedId(remaining[0]?.id ?? "");
       setDeleteTarget(null);
       cancelEdit();
-      setNotice("Workspace deleted successfully.");
+      setNotice("Đã xóa Workspace.");
       setReload((value) => value + 1);
     } catch (err) {
       setDialogError(err);
@@ -137,67 +149,76 @@ export default function Workspaces() {
 
   return (
     <>
-      <PageHeader title="Workspaces" />
-      <div className="space-y-6">
-        {error && <div role="alert" className="rounded-lg border border-down/40 bg-down/10 p-4 text-sm text-down">{error.message || "Something went wrong."}{import.meta.env.DEV && error.code ? ` (${error.code})` : ""}</div>}
-        {notice && <p role="status" className="rounded-lg border border-up/40 bg-up/10 p-4 text-sm text-up">{notice}</p>}
-        <Card>
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-lg font-semibold text-ink">Your Workspaces</h2>
-              <p className="mt-1 text-sm text-muted">{workspaces.length}/{MAX_WORKSPACES} workspaces</p>
+      <PageHeader title="Workspaces" description="Quản lý không gian làm việc và các dự án API" />
+      <div className="space-y-5">
+        {error && <div role="alert" className="rounded-xl border border-down/40 bg-down/10 p-4 text-sm text-down">{error.message || "Không thể tải Workspaces."}</div>}
+        {notice && <p role="status" className="text-sm text-up">{notice}</p>}
+
+        <section className="relative overflow-hidden rounded-2xl border border-brand/25 bg-gradient-to-r from-[#332044]/90 via-[#201834]/90 to-panel p-5 shadow-lg shadow-black/10 sm:p-6" aria-label="Tổng quan Workspaces">
+          <div className="pointer-events-none absolute -right-10 -top-24 size-72 rounded-full bg-fuchsia-600/10 blur-3xl" />
+          <div className="relative flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-start gap-3"><span className="rounded-xl border border-brand/30 bg-brand/15 p-3 text-brand"><Layers3 size={24} /></span>
+              <div><h2 className="text-xl font-semibold text-ink">Không gian làm việc</h2><p className="mt-1 text-sm text-muted">{loading ? "Đang tải..." : `${workspaces.length} / ${MAX_WORKSPACES} Workspaces`}</p></div>
             </div>
-            <button type="button" onClick={refresh} disabled={loading || busy} className={buttonClass}><RefreshCw size={16} /> Refresh</button>
+            <div className="flex gap-2">
+              <button type="button" onClick={refresh} disabled={loading || busy} className={buttonClass}><RefreshCw size={16} /> Tải lại</button>
+              <button type="button" onClick={startCreate} disabled={loading || busy || workspaces.length >= MAX_WORKSPACES} className={primaryButtonClass}><Plus size={16}/> Tạo Workspace</button>
+            </div>
           </div>
-          {loading ? <p className="py-4 text-sm text-muted">Loading workspaces...</p> : (
-            <>
-              <div className="flex flex-wrap items-end gap-3">
-                <div className="min-w-0 flex-1">
-                  <label htmlFor="workspace-selector" className="mb-2 block text-sm text-muted">Selected Workspace</label>
-                  <select id="workspace-selector" value={selected?.id ?? ""} onChange={changeWorkspace} disabled={busy} className={inputClass}>
-                    {!selected && <option value="" disabled>Select a workspace</option>}
-                    {workspaces.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-                  </select>
-                </div>
-                <div className="flex gap-2">
-                  <button type="button" onClick={startEdit} disabled={busy || !selected} aria-label="Rename selected workspace" className={buttonClass}><Pencil size={16} /></button>
-                  <button type="button" onClick={() => { if (selected) { setDialogError(null); setDeleteTarget(selected); } }} disabled={busy || !selected || workspaces.length <= 1} aria-label="Delete selected workspace" className={buttonClass}><Trash2 size={16} className="text-down" /></button>
-                </div>
-              </div>
-              <form onSubmit={submit} className="mt-5 space-y-3">
-                <label htmlFor="workspace-name" className="block text-sm text-muted">{editing ? "Rename Workspace" : "Create Workspace"}</label>
-                <div className="flex flex-col gap-3 sm:flex-row">
-                  <input id="workspace-name" value={name} onChange={(event) => setName(event.target.value)} minLength={2} maxLength={150} required placeholder="Workspace name" disabled={busy} className={inputClass} />
-                  <button type="submit" disabled={busy || name.trim().length < 2 || (!editing && workspaces.length >= MAX_WORKSPACES)} className={primaryButtonClass}>{editing ? "Save" : <><Plus size={16} /> Create</>}</button>
-                  {editing && <button type="button" onClick={cancelEdit} disabled={busy} className={buttonClass}><X size={16} /> Cancel</button>}
-                </div>
-              </form>
-            </>
+        </section>
+
+        <section className="rounded-2xl border border-line bg-panel/70 p-4 sm:p-5" aria-label="Danh sách Workspaces">
+          <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+            <div><h3 className="font-semibold text-ink">Workspaces của bạn</h3><p className="mt-1 text-xs text-muted">Chọn một Workspace để xem dự án và quản lý.</p></div>
+            <label className="flex items-center gap-2 rounded-xl border border-line bg-surface/80 px-3 py-2 focus-within:border-brand sm:w-64">
+              <Search size={17} className="text-muted"/><span className="sr-only">Tìm Workspace</span>
+              <input type="search" value={search} onChange={(e)=>setSearch(e.target.value)} placeholder="Tìm Workspace..." className="w-full bg-transparent text-sm text-ink outline-none placeholder:text-muted" />
+            </label>
+          </div>
+          {loading ? <div role="status" className="py-12 text-center text-sm text-muted">Đang tải Workspaces...</div> : workspaces.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-line p-10 text-center"><FolderKanban size={32} className="mx-auto mb-3 text-brand"/><p className="font-medium text-ink">Chưa có Workspace</p><p className="mt-1 text-sm text-muted">Tạo Workspace đầu tiên để quản lý API.</p><button type="button" onClick={startCreate} className={`${primaryButtonClass} mt-4`}><Plus size={16}/> Tạo Workspace</button></div>
+          ) : filteredWorkspaces.length === 0 ? (
+            <p className="py-10 text-center text-sm text-muted">Không có Workspace phù hợp với từ khóa.</p>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {filteredWorkspaces.map((item, index) => {
+                const active = item.id === selectedId;
+                return <article key={item.id} className={`group min-w-0 rounded-xl border p-4 transition duration-200 hover:-translate-y-0.5 hover:border-brand/50 ${active ? "border-brand/60 bg-gradient-to-br from-brand/20 via-[#241B3D] to-panel shadow-lg shadow-brand/10" : index % 2 === 0 ? "border-line bg-gradient-to-br from-[#27203B]/90 to-surface" : "border-line bg-gradient-to-br from-[#1E2642]/90 to-surface"}`}>
+                  <button type="button" aria-pressed={active} onClick={()=>changeWorkspace(item.id)} disabled={busy} className="block w-full rounded-lg text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+                    <div className="flex items-center justify-between gap-3"><span className="flex size-10 items-center justify-center rounded-xl bg-brand/15 text-brand"><FolderKanban size={20}/></span>{active && <span className="inline-flex items-center gap-1 text-xs font-medium text-brand"><Check size={14}/> Đã chọn</span>}</div>
+                    <h4 className="mt-4 truncate text-base font-semibold text-ink" title={item.name}>{item.name}</h4>
+                    <p className="mt-1 text-xs text-muted">{item._count?.projects ?? 0} dự án</p>
+                  </button>
+                  <div className="mt-4 flex items-center justify-between gap-2 border-t border-line/80 pt-3">
+                    <Link to={`/workspaces/${encodeURIComponent(item.id)}/projects`} className="inline-flex items-center gap-1.5 text-sm font-medium text-brand hover:text-ink">Mở dự án <ArrowRight size={15}/></Link>
+                    <div className="flex gap-1">
+                      <button type="button" onClick={()=>{changeWorkspace(item.id);setEditing(true);setName(item.name);setFormOpen(true);}} disabled={busy} aria-label={`Đổi tên ${item.name}`} className="rounded-lg p-2 text-muted hover:bg-brand/10 hover:text-ink"><Pencil size={16}/></button>
+                      <button type="button" onClick={()=>{changeWorkspace(item.id);setDialogError(null);setDeleteTarget(item);}} disabled={busy || workspaces.length <= 1} aria-label={`Xóa ${item.name}`} className="rounded-lg p-2 text-muted hover:bg-down/10 hover:text-down disabled:opacity-35"><Trash2 size={16}/></button>
+                    </div>
+                  </div>
+                </article>;
+              })}
+            </div>
           )}
-        </Card>
-        <Card>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="flex items-center gap-2 text-lg font-semibold text-ink"><FolderKanban size={20} className="text-brand" /> Projects</h2>
-              <p className="mt-1 text-sm text-muted">{selected?.name ?? "Select a workspace"}</p>
-              {selected && <p className="mt-1 text-xs text-muted">{selected._count?.projects ?? 0} projects</p>}
-            </div>
-            {selected && <Link to={`/workspaces/${encodeURIComponent(selected.id)}/projects`} className={primaryButtonClass}>Manage Projects <ArrowRight size={16} /></Link>}
-          </div>
-          {!selected && !loading && <p className="mt-4 text-sm text-muted">Create a workspace to start managing projects.</p>}
-        </Card>
+        </section>
+
+        {selected && <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-brand/20 bg-gradient-to-r from-[#291B43]/90 to-[#181B32] p-5">
+          <div className="flex items-center gap-3"><span className="rounded-xl bg-brand/15 p-3 text-brand"><FolderKanban size={20}/></span><div><h3 className="font-semibold text-ink">Dự án trong {selected.name}</h3><p className="mt-1 text-xs text-muted">{selected._count?.projects ?? 0} dự án</p></div></div>
+          <Link to={`/workspaces/${encodeURIComponent(selected.id)}/projects`} className={primaryButtonClass}>Quản lý Projects <ArrowRight size={16}/></Link>
+        </section>}
       </div>
-      <ConfirmDialog
-        open={Boolean(deleteTarget)}
-        title="Delete Workspace"
-        name={deleteTarget?.name ?? ""}
-        description={`This will permanently delete this workspace, its ${deleteTarget?._count?.projects ?? 0} project(s), and all associated data.`}
-        loading={busy}
-        error={dialogError}
-        onClose={() => { if (!busyRef.current) { setDeleteTarget(null); setDialogError(null); } }}
-        onConfirm={confirmDelete}
-      />
+
+      {formOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm" onMouseDown={(e)=>{if(e.target===e.currentTarget&&!busy)cancelEdit();}}>
+        <section role="dialog" aria-modal="true" aria-labelledby="workspace-dialog-title" className="w-full max-w-lg rounded-2xl border border-brand/35 bg-[#18152C] p-5 shadow-2xl shadow-black/50 sm:p-6">
+          <div className="mb-5 flex items-center justify-between gap-3"><div><h2 id="workspace-dialog-title" className="text-lg font-semibold text-ink">{editing ? "Đổi tên Workspace" : "Tạo Workspace mới"}</h2><p className="mt-1 text-xs text-muted">{editing ? "Cập nhật tên của không gian làm việc." : "Tạo không gian riêng để quản lý dự án API."}</p></div><button type="button" onClick={cancelEdit} disabled={busy} aria-label="Đóng" className="rounded-lg p-2 text-muted hover:bg-panel-hover hover:text-ink"><X size={19}/></button></div>
+          <form onSubmit={submit} className="space-y-4"><label htmlFor="workspace-name" className="block text-sm text-muted">Tên Workspace</label><input id="workspace-name" autoFocus value={name} onChange={(e)=>setName(e.target.value)} minLength={2} maxLength={150} required placeholder="Ví dụ: Development" disabled={busy} className={inputClass}/>
+            <div className="flex justify-end gap-2 pt-2"><button type="button" onClick={cancelEdit} disabled={busy} className={buttonClass}>Hủy</button><button type="submit" disabled={busy || name.trim().length < 2 || (!editing && workspaces.length >= MAX_WORKSPACES)} className={primaryButtonClass}>{busy ? "Đang lưu..." : editing ? "Lưu thay đổi" : "Tạo Workspace"}</button></div></form>
+        </section>
+      </div>}
+      <ConfirmDialog open={Boolean(deleteTarget)} title="Xóa Workspace" name={deleteTarget?.name ?? ""}
+        description={`Hành động này sẽ xóa vĩnh viễn Workspace, ${deleteTarget?._count?.projects ?? 0} Project và dữ liệu liên quan.`}
+        loading={busy} error={dialogError}
+        onClose={()=>{if(!busyRef.current){setDeleteTarget(null);setDialogError(null);}}} onConfirm={confirmDelete}/>
     </>
   );
 }
-
