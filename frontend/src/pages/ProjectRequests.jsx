@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import { ArrowLeft, Plus, RefreshCw, Search } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { createWorkspaceProjectApi } from "../services/workspaceProjectApi";
 import { createRequestApi } from "../services/requestApi";
 import PageHeader from "../components/layout/PageHeader";
+import Requests from "./Requests";
 import RequestTable from "../components/requests/RequestTable";
 import RequestForm from "../components/requests/RequestForm";
 import DeleteRequestDialog from "../components/requests/DeleteRequestDialog";
@@ -13,6 +14,18 @@ const methods = ["ALL", "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTION
 const buttonClass = "inline-flex items-center justify-center gap-2 rounded-lg border border-line px-3 py-2 text-sm text-ink hover:bg-panel-hover disabled:opacity-50";
 
 export default function ProjectRequests() {
+  const { workspaceId, projectId } = useParams();
+  const [params] = useSearchParams();
+  if (params.get('manage') === '1') return <ProjectRequestManager />;
+  return <Requests
+    key={`${workspaceId}/${projectId}`}
+    initialWorkspaceId={workspaceId}
+    initialProjectId={projectId}
+    manageLink={`?manage=1`}
+  />;
+}
+
+function ProjectRequestManager() {
   const { workspaceId, projectId } = useParams();
   const { apiFetch } = useAuth();
   const { workspaceApi, projectApi } = useMemo(() => createWorkspaceProjectApi(apiFetch), [apiFetch]);
@@ -124,8 +137,8 @@ export default function ProjectRequests() {
     <>
       <PageHeader title="API Library" description="Quản lý và kiểm thử API trong Project" />
       <div className="space-y-5">
-        <Link to={projectBack} className="inline-flex items-center gap-2 text-sm text-muted hover:text-brand">
-          <ArrowLeft size={16} aria-hidden="true" /> Về Project
+        <Link to={`?workspaceId=${encodeURIComponent(workspaceId)}&projectId=${encodeURIComponent(projectId)}`} className="inline-flex items-center gap-2 text-sm text-muted hover:text-brand">
+          <ArrowLeft size={16} aria-hidden="true" /> Về API Requests
         </Link>
         {error && <p role="alert" className="rounded-lg border border-down/40 bg-down/10 p-4 text-sm text-down">{error.message || "Could not load requests."}</p>}
         {notice && <p role="status" className="rounded-lg border border-up/40 bg-up/10 p-4 text-sm text-up">{notice}</p>}

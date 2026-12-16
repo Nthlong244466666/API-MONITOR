@@ -125,6 +125,8 @@ model Project {
 model ApiRequest {
   id        String     @id @default(uuid()) @db.Uuid
   projectId String     @map("project_id") @db.Uuid
+  isFavorite Boolean   @default(false) @map("is_favorite")
+  tags       String[]  @default([])
   name      String     @db.VarChar(150)
   method    HttpMethod @default(GET)
   url       String
@@ -139,6 +141,7 @@ model ApiRequest {
   monitors   Monitor[]
 
   @@index([projectId])
+  @@index([projectId, isFavorite])
   @@map("api_requests")
 }
 

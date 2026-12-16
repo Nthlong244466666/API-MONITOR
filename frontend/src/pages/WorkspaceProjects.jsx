@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
-import { ArrowLeft, FolderKanban, Plus, RefreshCw, Search, Layers3 } from "lucide-react";
+import { ArrowLeft, FolderKanban, Plus, Search, Layers3 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { createWorkspaceProjectApi } from "../services/workspaceProjectApi";
 import PageHeader from "../components/layout/PageHeader";
@@ -27,6 +27,7 @@ export default function WorkspaceProjects() {
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState("");
   const [query, setQuery] = useState("");
+  const [sort, setSort] = useState("newest");
   const [formOpen, setFormOpen] = useState(false);
   const [editingProjectId, setEditingProjectId] = useState(null);
   const [projectName, setProjectName] = useState("");
@@ -38,7 +39,13 @@ export default function WorkspaceProjects() {
   const isCurrent = loadedWorkspaceId === workspaceId;
   const visibleProjects = isCurrent ? projects : [];
   const atLimit = visibleProjects.length >= MAX_PROJECTS;
-  const filtered = visibleProjects.filter((item) => item.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const filtered = visibleProjects.filter((item) => item.name.toLowerCase().includes(query.trim().toLowerCase()))
+    .sort((a,b) => {
+      if (sort === "nameAsc") return a.name.localeCompare(b.name, "vi") || a.id.localeCompare(b.id);
+      if (sort === "nameDesc") return b.name.localeCompare(a.name, "vi") || a.id.localeCompare(b.id);
+      const ax = new Date(a.createdAt ?? 0).getTime(), bx = new Date(b.createdAt ?? 0).getTime();
+      return (sort === "oldest" ? ax - bx : bx - ax) || a.id.localeCompare(b.id);
+    });
   const clearMessages = useCallback(() => { setError(null); setNotice(""); }, []);
   const resetForm = useCallback(() => { setFormOpen(false); setEditingProjectId(null); setProjectName(""); setDescription(""); }, []);
 
@@ -180,7 +187,6 @@ export default function WorkspaceProjects() {
             <p className="mt-1 text-sm text-muted">{isCurrent ? `${visibleProjects.length} / ${MAX_PROJECTS} dự án` : loading ? "Đang tải..." : "Workspace không khả dụng"}</p></div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={refresh} disabled={busy || loading} className={buttonClass}><RefreshCw size={16} /> Tải lại</button>
             <button type="button" onClick={startCreate} disabled={busy || loading || !isCurrent || atLimit} className={primaryClass}><Plus size={16} /> Tạo Project</button>
           </div>
         </div>
@@ -192,13 +198,18 @@ export default function WorkspaceProjects() {
               editing={Boolean(editingProjectId)} busy={busy} atLimit={atLimit} />
           </section>
         </div>}
-        {isCurrent && (
-          <label className="flex items-center gap-2 rounded-xl border border-line bg-panel/70 px-4 py-3 focus-within:border-brand">
+        {isCurrent && <div className="flex flex-col gap-3 sm:flex-row">
+          <label className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-line bg-panel/70 px-4 py-3 focus-within:border-brand">
             <Search size={16} className="text-muted" />
             <span className="sr-only">Tìm Project</span>
             <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm Project..." className="w-full bg-transparent text-sm text-ink outline-none placeholder:text-muted" />
           </label>
-        )}
+          <label className="flex items-center gap-2 text-xs text-muted">Sắp xếp
+            <select aria-label="Sắp xếp Projects" className="rounded-xl border border-line bg-panel/70 px-3 py-2 text-sm text-ink" value={sort} onChange={e=>setSort(e.target.value)}>
+              <option value="newest">Mới tạo</option><option value="oldest">Cũ nhất</option><option value="nameAsc">Tên A–Z</option><option value="nameDesc">Tên Z–A</option>
+            </select>
+          </label>
+        </div>}
         {loading ? (
           <div role="status" className="rounded-xl border border-line p-8 text-center text-sm text-muted">Đang tải Projects...</div>
         ) : isCurrent && visibleProjects.length === 0 ? (

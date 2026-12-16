@@ -9,6 +9,26 @@ export const requestStudioPath = (workspaceId, projectId, requestId) =>
 
 export function createRequestApi(apiFetch) {
   return {
+    catalog({ search = "", workspaceId = "", projectId = "", method = "", page = 1, limit = 20, sort = "updatedDesc", favorites = false, tag = "" } = {}) {
+      const query = new URLSearchParams({ page: String(page), limit: String(limit) });
+      if (search.trim()) query.set("search", search.trim());
+      if (workspaceId) query.set("workspaceId", workspaceId);
+      if (projectId) query.set("projectId", projectId);
+      if (method) query.set("method", method);
+      query.set("sort", sort);
+      if (favorites) query.set("favorites", "true");
+      if (tag) query.set("tag", tag);
+      return apiFetch(`/requests?${query.toString()}`);
+    },
+    stats({ workspaceId = "", projectId = "" } = {}) {
+      const query = new URLSearchParams();
+      if (workspaceId) query.set('workspaceId', workspaceId);
+      if (projectId) query.set('projectId', projectId);
+      return apiFetch(`/requests/stats?${query}`);
+    },
+    organize(id, payload) { return apiFetch(`/requests/${encodeId(id)}/organize`, { method: 'PATCH', body: payload }); },
+    duplicate(id) { return apiFetch(`/requests/${encodeId(id)}/duplicate`, { method: 'POST', body: {} }); },
+    bulk(payload) { return apiFetch('/requests/bulk', { method: 'PATCH', body: payload }); },
     list(workspaceId, projectId) {
       return apiFetch(requestLibraryPath(workspaceId, projectId));
     },

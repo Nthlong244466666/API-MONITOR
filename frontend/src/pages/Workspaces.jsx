@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
-import { FolderKanban, Plus, Pencil, Trash2, RefreshCw, X, ArrowRight, Layers3, Check, Search } from "lucide-react";
+import { FolderKanban, Plus, Pencil, Trash2, X, ArrowRight, Layers3, Check, Search } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { createWorkspaceProjectApi } from "../services/workspaceProjectApi";
 import PageHeader from "../components/layout/PageHeader";
@@ -20,6 +20,7 @@ export default function Workspaces() {
   const [editing, setEditing] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const [sort, setSort] = useState("newest");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
@@ -31,7 +32,13 @@ export default function Workspaces() {
   const [dialogError, setDialogError] = useState(null);
 
   const selected = workspaces.find((item) => item.id === selectedId);
-  const filteredWorkspaces = workspaces.filter((item) => item.name.toLowerCase().includes(search.trim().toLowerCase()));
+  const filteredWorkspaces = workspaces.filter((item) => item.name.toLowerCase().includes(search.trim().toLowerCase()))
+    .sort((a,b) => {
+      if (sort === "nameAsc") return a.name.localeCompare(b.name, "vi") || a.id.localeCompare(b.id);
+      if (sort === "nameDesc") return b.name.localeCompare(a.name, "vi") || a.id.localeCompare(b.id);
+      const ax = new Date(a.createdAt ?? 0).getTime(), bx = new Date(b.createdAt ?? 0).getTime();
+      return (sort === "oldest" ? ax - bx : bx - ax) || a.id.localeCompare(b.id);
+    });
   const clearMessages = useCallback(() => { setError(null); setNotice(""); }, []);
 
   useEffect(() => {
@@ -161,7 +168,6 @@ export default function Workspaces() {
               <div><h2 className="text-xl font-semibold text-ink">Không gian làm việc</h2><p className="mt-1 text-sm text-muted">{loading ? "Đang tải..." : `${workspaces.length} / ${MAX_WORKSPACES} Workspaces`}</p></div>
             </div>
             <div className="flex gap-2">
-              <button type="button" onClick={refresh} disabled={loading || busy} className={buttonClass}><RefreshCw size={16} /> Tải lại</button>
               <button type="button" onClick={startCreate} disabled={loading || busy || workspaces.length >= MAX_WORKSPACES} className={primaryButtonClass}><Plus size={16}/> Tạo Workspace</button>
             </div>
           </div>
@@ -170,6 +176,11 @@ export default function Workspaces() {
         <section className="rounded-2xl border border-line bg-panel/70 p-4 sm:p-5" aria-label="Danh sách Workspaces">
           <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
             <div><h3 className="font-semibold text-ink">Workspaces của bạn</h3><p className="mt-1 text-xs text-muted">Chọn một Workspace để xem dự án và quản lý.</p></div>
+            <label className="flex items-center gap-2 text-xs text-muted">Sắp xếp
+              <select aria-label="Sắp xếp Workspaces" className="rounded-xl border border-line bg-surface/80 px-3 py-2 text-sm text-ink" value={sort} onChange={e=>setSort(e.target.value)}>
+                <option value="newest">Mới tạo</option><option value="oldest">Cũ nhất</option><option value="nameAsc">Tên A–Z</option><option value="nameDesc">Tên Z–A</option>
+              </select>
+            </label>
             <label className="flex items-center gap-2 rounded-xl border border-line bg-surface/80 px-3 py-2 focus-within:border-brand sm:w-64">
               <Search size={17} className="text-muted"/><span className="sr-only">Tìm Workspace</span>
               <input type="search" value={search} onChange={(e)=>setSearch(e.target.value)} placeholder="Tìm Workspace..." className="w-full bg-transparent text-sm text-ink outline-none placeholder:text-muted" />
