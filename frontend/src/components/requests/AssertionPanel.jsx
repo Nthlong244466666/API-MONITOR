@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Pencil, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import ActionDialog from "../ui/ActionDialog";
 
 const fieldClass = "w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-brand disabled:opacity-50";
 const actionClass = "inline-flex items-center justify-center gap-2 rounded-lg border border-line px-3 py-2 text-sm text-ink hover:bg-panel-hover disabled:opacity-50";
@@ -74,6 +75,7 @@ export default function AssertionPanel({ api, workspaceId, projectId, requestId,
   const [message, setMessage] = useState("");
   const [editing, setEditing] = useState(null);
   const [creating, setCreating] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
   const [revision, setRevision] = useState(0);
   const refresh = useCallback(() => setRevision((n) => n + 1), []);
 
@@ -106,9 +108,10 @@ export default function AssertionPanel({ api, workspaceId, projectId, requestId,
     catch { /* error displayed above */ }
   }
   async function remove(item) {
-    if (!window.confirm(`Xóa assertion ${item.type} ${item.operator}${item.target ? ` ${item.target}` : ""}?`)) return;
+    if (!item || busy) return;
     try { await perform(() => api.deleteAssertion(workspaceId, projectId, requestId, item.id), "Đã xóa assertion."); }
     catch { /* error displayed above */ }
+    finally { setDeleteTarget(null); }
   }
 
   return <section className="space-y-4" aria-label="Quản lý Assertions">
@@ -131,9 +134,10 @@ export default function AssertionPanel({ api, workspaceId, projectId, requestId,
         <div className="flex items-center gap-2">
           <label className="flex items-center gap-1 text-xs text-muted"><input type="checkbox" checked={item.isEnabled} disabled={busy} onChange={() => toggle(item)}/> Bật</label>
           <button type="button" aria-label="Sửa assertion" title="Sửa" className={actionClass} disabled={busy} onClick={() => { setEditing(item); setCreating(false); setError(""); }}><Pencil size={15}/></button>
-          <button type="button" aria-label="Xóa assertion" title="Xóa" className={actionClass} disabled={busy} onClick={() => remove(item)}><Trash2 size={15}/></button>
+          <button type="button" aria-label="Xóa assertion" title="Xóa" className={actionClass} disabled={busy} onClick={() => setDeleteTarget(item)}><Trash2 size={15}/></button>
         </div>
       </div>)}
     </div>}
+    <ActionDialog open={!!deleteTarget} title="Xóa điều kiện kiểm thử?" description={deleteTarget ? `Assertion ${deleteTarget.type} ${deleteTarget.operator}${deleteTarget.target ? ` ${deleteTarget.target}` : ""} sẽ bị xóa.` : ""} danger busy={busy} confirmLabel="Xóa Assertion" onClose={() => setDeleteTarget(null)} onConfirm={() => void remove(deleteTarget)}/>
   </section>;
 }

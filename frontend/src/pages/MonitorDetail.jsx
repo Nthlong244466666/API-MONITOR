@@ -7,6 +7,7 @@ import { createMonitorApi } from "../services/monitorApi";
 import MonitorStatusBadge from "../components/monitors/MonitorStatusBadge";
 import MonitorForm from "../components/monitors/MonitorForm";
 import MonitorChecks from "../components/monitors/MonitorChecks";
+import ActionDialog from "../components/ui/ActionDialog";
 
 const button = "inline-flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm text-ink hover:bg-panel-hover disabled:opacity-50";
 const stamp = (v) => v ? new Date(v).toLocaleString("vi-VN") : "—";
@@ -23,6 +24,7 @@ export default function MonitorDetail() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [editing, setEditing] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [revision, setRevision] = useState(0);
   const refresh = useCallback(() => setRevision((n) => n + 1), []);
 
@@ -57,13 +59,9 @@ export default function MonitorDetail() {
   }
   async function remove() {
     if (!monitor || busy) return;
-    const name = window.prompt(`Nhập chính xác tên Monitor để xác nhận xóa:\n${monitor.name}`);
-    if (name === null) return;
-    if (name !== monitor.name) { setError("Tên xác nhận không khớp. Monitor chưa bị xóa."); return; }
-    if (!window.confirm("Xóa vĩnh viễn Monitor cùng toàn bộ MonitorCheck liên quan? Thao tác không thể hoàn tác.")) return;
     setBusy(true); setError("");
     try { await api.remove(monitorId); navigate("/monitors", { replace: true }); }
-    catch (e) { setError(e?.message ?? "Không xóa được Monitor."); }
+    catch (e) { setError(e?.message ?? "Không xóa được Monitor."); setConfirmDelete(false); }
     finally { setBusy(false); }
   }
 
@@ -91,7 +89,7 @@ export default function MonitorDetail() {
             <button type="button" className={button} disabled={busy || loading} onClick={refresh}><RefreshCw size={15}/> Làm mới</button>
             <button type="button" className={button} disabled={busy} onClick={() => setEditing(true)}><Pencil size={15}/> Sửa</button>
             <button type="button" className={button} disabled={busy} onClick={toggle}>{busy ? "Đang xử lý..." : monitor.isEnabled ? "Tắt giám sát" : "Bật giám sát"}</button>
-            <button type="button" className="inline-flex items-center gap-2 rounded-lg border border-down/40 px-3 py-2 text-sm text-down hover:bg-down/10 disabled:opacity-50" disabled={busy} onClick={remove}><Trash2 size={15}/> Xóa Monitor</button>
+            <button type="button" className="inline-flex items-center gap-2 rounded-lg border border-down/40 px-3 py-2 text-sm text-down hover:bg-down/10 disabled:opacity-50" disabled={busy} onClick={() => setConfirmDelete(true)}><Trash2 size={15}/> Xóa Monitor</button>
           </div>
         </section>
         <section className="space-y-3 rounded-xl border border-line bg-panel p-4 sm:p-5">
@@ -107,5 +105,6 @@ export default function MonitorDetail() {
       </>}
     </div>
     {editing && monitor && <MonitorForm key={monitor.id} apiFetch={apiFetch} initial={monitor} onClose={() => setEditing(false)} onSave={save}/>}
+    <ActionDialog open={confirmDelete && !!monitor} title="Xóa Monitor?" description="Monitor và toàn bộ lịch sử kiểm tra liên quan sẽ bị xóa vĩnh viễn. Thao tác không thể hoàn tác." name={monitor?.name} danger busy={busy} confirmLabel="Xóa Monitor" onClose={() => setConfirmDelete(false)} onConfirm={() => void remove()}/>
   </>;
 }

@@ -1,142 +1,106 @@
-# API Monitor v3.1 — Web Push Notifications (Backend + Frontend)
+# API Monitor v4.0 – Testing Center AUDITED (TEST ONLY)
 
-## Mục tiêu & giới hạn
+**Bản duy nhất để cài, THAY THẾ ZIP v4.0 FULL trước đó.** Không cài Alpha/FULL cũ trước. Cơ sở là GitHub `main` tại **a3bcfa48bc6ae3f29f8e955d2330d8918e920473**. Không commit/push GitHub; không sửa nghiệp vụ Monitors/Incidents/Notifications.
 
-- Gửi thông báo hệ thống khi Incident OPENED và RESOLVED, ngay cả khi tab đã đóng nếu trình duyệt/hệ điều hành hỗ trợ background Push.
-- Miễn phí: dùng Browser Push API + VAPID + `web-push`, không dùng SMS, email, Firebase paid hay Gemini cho bước gửi.
-- Backend/Scheduler/PostgreSQL phải luôn hoạt động và laptop không Sleep. Khi click notification để mở trang chi tiết trên `localhost:5173`, Frontend Vite cũng phải đang chạy (hoặc bản build được phục vụ tại cùng origin). Push còn phụ thuộc kết nối mạng, quyền trình duyệt, chính sách Windows và dịch vụ push bên ngoài; không cam kết thời gian tức thì tuyệt đối.
-- **Đừng đăng xuất** để test đóng tab: đăng xuất sẽ tự hủy subscription để bảo vệ tài khoản trên máy dùng chung.
-- Chrome `http://localhost:5173` thường hoạt động vì localhost là secure context. Truy cập `http://192.168.x.x` từ điện thoại thường KHÔNG hoạt động (cần HTTPS); iOS yêu cầu Home Screen web app theo hỗ trợ nền tảng.
+## Phạm vi 10 chức năng
 
-## Các file trong ZIP
+- Tạo/sửa/xóa và lưu Collection trong PostgreSQL (tối đa 30 API khác nhau / Collection, 100 Collection / user).
+- Runner chạy tuần tự; hỗ trợ dừng khi một bước FAIL.
+- Lưu Run History và trạng thái PASS/FAIL/SKIPPED/CANCELLED; tối đa 200 run / Collection.
+- Xem tiến độ đang chạy, tự cập nhật 1,5 giây khi tab đang hiển thị.
+- Assertion Details đã lọc bỏ actual/expected/target nhạy cảm.
+- Hủy Run: nếu PENDING thì hủy tức thì; nếu RUNNING thì sau khi hoàn tất bước HTTP hiện tại.
+- Xuất báo cáo JSON/CSV; CSV đã bảo vệ công thức spreadsheet; không xuất URL, body, headers hoặc token.
+- Tìm kiếm theo tên, lọc Collection đã chạy/chưa chạy, phân trang.
+- Chạy lại Collection đã lưu.
+- So sánh hai Run theo **requestId**, không ghép nhầm khi thay đổi thứ tự bước.
 
-**Sửa**:
-- `backend/src/app.js` — thêm `/api/v1/push` và khởi động worker
-- `backend/src/services/monitorRunner.service.js` — queue PushDelivery cùng transaction tạo Notification, không gọi mạng trong transaction
-- `frontend/src/pages/Notifications.jsx` — thêm PushSettings
-- `frontend/src/contexts/AuthContext.jsx` — hủy subscription khi sign out
+## Những thay đổi sau audit (so với ZIP v4.0 FULL cũ)
 
-**Thêm**:
-- `backend/src/lib/pushRules.js`, `validators/push.validator.js`, `services/pushSubscription.service.js`, `controllers/push.controller.js`, `routes/push.routes.js`, `jobs/pushDelivery.js`
-- `backend/scripts/apply-push-schema.mjs`, `backend/test/pushRules.test.js`, `backend/.env.push.example`
-- `frontend/src/services/pushApi.js`, `services/pushClient.js`, `components/push/PushSettings.jsx`, `frontend/public/push-sw.js`
+1. **Race condition**: bổ sung khóa duy nhất trong PostgreSQL (`test_runs_one_active_per_user`) để giới hạn một run đang hoạt động/user kể cả hai lệnh tạo đồng thời. Chỉ dựa vào `count()` như bản cũ là chưa đủ. Không tự chạy lại các request gây tác dụng phụ.
+2. **Tính nhất quán khi thay đổi Request**: lưu `request_updated_at` lúc tạo Run. Nếu request bị sửa trước lượt thực thi thì bước đó FAIL `REQUEST_CHANGED`, thay vì âm thầm chạy cấu hình khác. Lưu tên/method cho lịch sử nhưng **chưa phải snapshot nội dung HTTP bất biến**; thiết kế workflow v4.1 sẽ mở rộng.
+3. **Hủy hàng đợi**: PENDING -> CANCELLED lập tức; giải phóng khóa Run. RUNNING chỉ dừng sau bước đang chạy.
+4. **Khởi động lại**: các RUNNING bị gián đoạn được đánh FAILED và đánh dấu bước còn lại SKIPPED; không tự replay request POST/DELETE. Backend tắt bình thường sẽ chờ bước đang chạy, không nhận thêm bước mới.
+5. **So sánh**: căn theo Request ID để không nhầm dữ liệu khi Collection đổi thứ tự.
+6. **UI**: không cho Run khi Collection có chỉnh sửa chưa lưu; tách RunSummary và tiện ích xuất báo cáo khỏi component chính.
+7. **Cài đặt**: đối chiếu Git blob SHA 5 file gốc với checkpoint; không ghi đè bản đã chỉnh sửa, sao lưu bên ngoài repo để không vô tình commit backup; copy thất bại sẽ khôi phục source đã sửa.
+8. **Xóa Collection**: dùng transaction Serializable và yêu cầu xác nhận; **xóa cả lịch sử chạy**. Muốn lưu lịch sử vĩnh viễn trước khi xóa thì export trước.
 
-**Không sửa** `notification.service.js`: hệ thống Notification v2.1 đang PASS được giữ nguyên. **Không sửa** Prisma schema bằng ghi đè: script vá thêm hai model.
+## Hướng dẫn cài một lần – Windows 11 / PowerShell
 
-## Cài đặt từng bước (máy Windows 11)
-
-### 1. Sao lưu và copy
-
-1. Dừng Backend & Frontend, sao lưu code project và PostgreSQL.
-2. Giải nén ZIP. Copy **gộp** hai thư mục `backend/` và `frontend/` vào `D:\wordspace\Project API Monitor\`, ghi đè đúng 4 file liệt kê ở trên; KHÔNG xóa các thư mục có sẵn.
-3. Đừng copy đè file `.env` thực tế. File `.env.push.example` chỉ là mẫu.
-
-### 2. Cài dependency, tạo VAPID một lần
-
-```powershell
-cd "D:\wordspace\Project API Monitor\backend"
-npm install web-push
-npx web-push generate-vapid-keys --json
-```
-
-Lệnh sẽ in một cặp `publicKey` và `privateKey`; giữ private key bí mật, **không gửi vào chat**. Chỉ tạo một cặp cho hệ thống này; thay key sau khi user đã đăng ký sẽ yêu cầu bật Push lại.
-
-Thêm **ba dòng** này vào `backend/.env` hiện có (giữ tất cả cấu hình cũ):
-
-```dotenv
-VAPID_PUBLIC_KEY=KEY_PUBLIC_VUA_TAO
-VAPID_PRIVATE_KEY=KEY_PRIVATE_VUA_TAO
-VAPID_SUBJECT=mailto:email-cua-may@example.com
-```
-
-`VAPID_SUBJECT` cần là địa chỉ liên hệ dạng `mailto:` hợp lệ của mày. Không ghi `https://localhost` vào subject.
-
-### 3. Prisma migration (giữ data)
+1. **Dừng frontend/backend**. Kiểm tra local đã ở baseline `a3bcfa4` và CHƯA cài các ZIP Testing Center cũ. Đảm bảo không có thay đổi chưa commit ở 5 file tích hợp: `backend/src/app.js`, `backend/src/server.js`, `backend/prisma/schema.prisma`, `frontend/src/App.jsx`, `frontend/src/config/navigation.js`.
+2. **Backup PostgreSQL và source hiện tại**; làm trước khi migrate. Không reset DB.
+3. Giải nén ZIP ra thư mục riêng, ví dụ `D:\Downloads\API_Monitor_v4_0_AUDITED`.
+4. Tại thư mục gốc dự án, chạy:
 
 ```powershell
-cd "D:\wordspace\Project API Monitor\backend"
-node scripts/apply-push-schema.mjs
+powershell -ExecutionPolicy Bypass -File "D:\Downloads\API_Monitor_v4_0_AUDITED\INSTALL.ps1" -ProjectRoot (Get-Location).Path
+```
+
+Installer kiểm tra Git blob hash (hỗ trợ lọc CRLF/LF bằng Git), sau đó sao lưu 5 file vào thư mục `_api_monitor_v4_0_backup_*` **cùng cấp** với thư mục project. Nếu bị báo khác checkpoint, DỪNG, không ép cài.
+
+5. Test code và validate schema **trước migration**:
+
+```powershell
+cd backend
 npx prisma validate
-npx prisma migrate dev --name web_push_v31
 npx prisma generate
-```
-
-Script lưu `prisma/schema.prisma.before-push-v31.bak` và bổ sung `PushSubscription`, `PushDelivery` + enum `PushDeliveryStatus`, quan hệ `User` và `Notification`. Chạy lại script không nhân đôi model.
-
-**Nếu Prisma yêu cầu reset DB: KHÔNG đồng ý.** Gửi nguyên log để xử lý an toàn. Chỉ chạy migration khi AI v3.0 đã migrate và chạy bình thường.
-
-### 4. Chạy và bật Push
-
-```powershell
-cd "D:\wordspace\Project API Monitor\backend"
-node --test test/pushRules.test.js
-npm run dev
-```
-
-Terminal khác:
-
-```powershell
-cd "D:\wordspace\Project API Monitor\frontend"
+node --test test/testingRules.test.js
+cd ../frontend
+node --test test/testingReport.test.js
 npm run build
+```
+
+6. Nếu đều PASS và database đã được backup, mới chạy migration bổ sung:
+
+```powershell
+cd ../backend
+npx prisma migrate status
+npx prisma migrate deploy
+npx prisma generate
 npm run dev
 ```
 
-Mở Chrome `http://localhost:5173/notifications`, đăng nhập. Ở đầu trang, bấm **Bật cảnh báo Push** -> **Allow** khi Chrome hỏi quyền. Badge chuyển **Đã bật**.
+7. Ở terminal khác:
 
-Không nên mở giao diện bằng `http://127.0.0.1:5173` rồi lúc khác `localhost:5173`, vì Push subscription gắn với **origin** (domain + port).
-
-## Hợp đồng API mới
-
-Mọi API cần JWT và trả `{success:true,data}` theo apiFetch đang dùng.
-
-```http
-GET    /api/v1/push/vapid-public-key
-POST   /api/v1/push/subscriptions
-DELETE /api/v1/push/subscriptions
+```powershell
+cd frontend
+npm run dev
 ```
 
-Payload đăng ký gửi từ browser `PushSubscription.toJSON()`: `{endpoint,expirationTime,keys:{p256dh,auth}}`. Payload xóa: `{endpoint}`. Server chỉ nhận push endpoints thuộc FCM, Firefox Push hoặc Apple Push và từ chối URL tùy ý/localhost nhằm giảm nguy cơ SSRF. Mỗi tài khoản tối đa 10 subscription.
+8. Mở `http://localhost:5173/testing`. Tạo Collection có hai GET API đã lưu; lưu, chạy, xem lịch sử, hủy, xuất báo cáo và so sánh.
 
-## 14 test case tích hợp (PUSH31)
+**Nếu Prisma báo reset/drift/lỗi migration: không chạy `migrate reset` / `db push`, gửi nguyên log.** Migration chỉ tạo hai enum, bốn bảng, index và FK. Không chỉnh/drop bảng v3.x.
 
-| ID | Cách làm | PASS khi |
-|---|---|---|
-| PUSH31-01 | Chạy `node --test test/pushRules.test.js` | 12/12 PASS |
-| PUSH31-02 | Chạy Prisma validate, migrate, generate | `PushSubscription`, `PushDelivery` có trong Prisma Studio |
-| PUSH31-03 | Chạy `npm run build` & `npm run dev` cho Backend | Build OK, không báo `PUSH_NOT_CONFIGURED` |
-| PUSH31-04 | Mở `/notifications`, nhấn **Bật cảnh báo Push**, cho phép Chrome | UI “Đã bật”, Prisma Studio có `PushSubscription` |
-| PUSH31-05 | Tạo Monitor từ GET `/status/200`, để status UP | Không có thông báo DOWN giả |
-| PUSH31-06 | Đổi URL sang `https://httpbin.org/status/503`, chờ failure threshold | Incident OPEN, Notification OPENED, Push hiện ở góc Windows |
-| PUSH31-07 | Đóng TAB website sau khi bật Push, giữ Chrome/system hỗ trợ Push & Backend chạy; tạo một sự cố mới | Có thông báo desktop dù tab đóng |
-| PUSH31-08 | Click Push mới đến | Mở `/incidents/<id>`, yêu cầu đăng nhập nếu chưa có session |
-| PUSH31-09 | Đổi URL lại `/status/200`, chờ recovery threshold | Incident RESOLVED và Push phục hồi |
-| PUSH31-10 | Giữ Monitor ở DOWN ít nhất 3 lần check nữa | Không phát Push OPENED trùng cho cùng Incident |
-| PUSH31-11 | Bấm **Tắt cảnh báo** trong Notifications, sau đó tạo một Incident mới | `PushSubscription` bị xóa, không phát Push, In-app Notification vẫn có |
-| PUSH31-12 | Bật lại, **Sign out** | Subscription được hủy, không tiếp tục nhận cảnh báo tài khoản cũ (nếu mạng hoạt động) |
-| PUSH31-13 | Test sai `endpoint` dùng Thunder Client với JWT | HTTP 400 `INVALID_PUSH_SUBSCRIPTION` |
-| PUSH31-14 | Tắt Backend 30 giây sau khi có queue PENDING; khởi động lại và quan sát | Job còn trong DB, worker xử lý lại. Kiểm tra `PushDelivery.status` |
+## Kiểm thử cần làm trên máy có PostgreSQL thật
 
-**Cách tạo sự cố mới ở PUSH31-07:** Monitor đang DOWN sẽ không phát OPENED lần nữa. Trước tiên phục hồi UP, sau đó đổi sang 503 để tạo Incident mới. Có thể dùng Monitor thứ hai để tránh ảnh hưởng test cũ.
+- Account A chỉ thấy Collection/Run của A, account B không thể xem/sửa/xóa hay đọc báo cáo của A.
+- Nhấn chạy 2 lần rất nhanh: phải chỉ có một Run đang hoạt động / user.
+- Bấm Hủy lúc PENDING và RUNNING; kiểm tra trạng thái đúng, không gửi thêm HTTP sau hủy.
+- Thay đổi URL/body/method của request sau khi Run được tạo nhưng trước khi chạy bước đó: phải FAIL `REQUEST_CHANGED`.
+- Dừng backend giữa POST: sau restart phải FAIL, không tự chạy lại POST.
+- Đổi thứ tự bước, chạy lại, so sánh: so theo tên/request ID đúng.
+- Export CSV với tên Request bắt đầu `=`, `+`, `-`, `@`: không thực thi công thức.
+- Thử Monitor, Incident, Dashboard, Web Push, Request Studio và auth như trước.
 
-### SQL / Prisma Studio chẩn đoán
+## Giới hạn vẫn còn (không được nhầm thành đã production-ready)
 
-Dùng `npx prisma studio`, xem:
-- `PushSubscription`: dòng subscription của thiết bị đã đăng ký
-- `PushDelivery`: trạng thái `PENDING` → `PROCESSING` → `SENT`; lỗi `FAILED` xem `lastError` (chỉ lưu mã trạng thái không lưu secrets)
-- `Notification`: OPENED/RESOLVED gắn với Incident
+- **Chưa kiểm thử end-to-end trên DB/PostgreSQL thật hoặc build Vite đầy đủ trong môi trường tạo ZIP.** Bài test hiện có chỉ xác minh logic thuần, CSV và cú pháp JS/JSX.
+- Worker hướng tới **một backend instance**. Chưa có cơ chế lease/claim toàn diện cho xử lý crash hay chạy đa instance; không scale worker ngang trong bản này.
+- Lịch sử chỉ snapshot tên, method, `updatedAt`, trạng thái/assertions; không snapshot URL/body/headers/token vì bảo mật. Request sửa sau khi tạo Run có thể dẫn tới `REQUEST_CHANGED`; đây là an toàn chủ đích.
+- Hủy RUNNING không abort HTTP đã bắt đầu; hoàn tất bước đó rồi mới dừng.
+- Giữ dữ liệu Run trong PostgreSQL nhưng xóa Collection thì lịch sử Run liên quan cũng bị xóa (cascade).
+- Tính năng export chạy ở client sau khi lấy báo cáo an toàn từ backend. Chưa hỗ trợ xuất PDF hay scheduler cho Collection (thuộc roadmap sau).
+- Cơ chế Snapshot immutable và Workflow chained token sẽ thuộc v4.1, không hứa quá mức ở v4.0.
 
-`SENT` nghĩa là dịch vụ Push đã chấp nhận thông báo, **không đảm bảo** Windows/trình duyệt đã hiển thị. Nếu Windows bật Do Not Disturb / Chrome chặn notifications, có thể nhận được ở Notification Center thay vì toast.
+## Rollback an toàn
 
-### Các giới hạn thực tế
+- Nếu **chưa chạy migrate deploy**, dừng server, dùng `ROLLBACK_SOURCE.ps1` với `-DatabaseAtPreV4State` và đường dẫn backup đã sinh. Không xóa thủ công thư mục Git backup vì backup đặt ngoài project.
+- Nếu **đã migrate**, **không chỉ rollback source/schema** vì DB/migration sẽ mất đồng bộ. Muốn rollback về v3 phải khôi phục PostgreSQL từ backup trước migration hoặc chuẩn bị down-migration đã được kiểm định trước; sau đó mới chạy rollback source với `-DatabaseAtPreV4State`.
+- Script rollback chỉ chấp nhận khi user xác nhận DB ở trạng thái pre-v4, không tự đụng đến DB. Không chạy `prisma migrate reset`.
 
-1. Backend phải chạy. Nếu laptop Sleep/tắt, không có sự kiện Monitor/Push.
-2. Mỗi browser/device phải tự bật thông báo. Nếu xóa site data, cần đăng ký lại.
-3. Khi đóng tab, một số trình duyệt có thể nhận Push; khi **thoát hẳn Chrome**, hành vi tùy phiên bản, hệ điều hành và background mode, cần test riêng.
-4. Không gửi API URL, request headers, body, secrets hoặc kết quả Gemini ra Push; chỉ thông báo sự cố và link Incident.
-5. Worker thực thi retry tối đa 4 lượt, sử dụng hàng đợi PostgreSQL. Nếu chết tiến trình sau khi dịch vụ Push chấp nhận nhưng trước khi ghi SENT, có thể gửi lại (at-least-once); notification `tag` giúp trình duyệt thay thế bản trước thay vì hiện nhiều toast trong phần lớn trường hợp.
-6. Không gửi lại thông báo cũ cho người đăng ký mới; PushDelivery chỉ tạo cùng transaction với Notification khi subscription đã bật.
-7. Nên dùng Chrome localhost để demo; chưa kiểm thử trên iOS Safari. Trên iPhone nhận Web Push thường đòi hỏi app được thêm vào Home Screen và host HTTPS thật.
+```powershell
+powershell -ExecutionPolicy Bypass -File "D:\Downloads\API_Monitor_v4_0_AUDITED\ROLLBACK_SOURCE.ps1" -ProjectRoot "D:\workspace\Project API Monitor" -BackupPath "D:\workspace\_api_monitor_v4_0_backup_YYYYMMDD_HHMMSS" -DatabaseAtPreV4State
+```
 
-## Regression cần kiểm tra
-
-Monitoring UP/DOWN; Notification In-app; Incident OPEN/RESOLVED; Gemini Analyze; Analytics Dashboard; auth/logout; lịch sử; Worker restart. Cơ chế Push độc lập với việc gọi AI, nên không làm phát sinh phí Gemini.
+**GitHub:** không có thao tác ghi lên remote trong bản audit này. Chỉ commit sau khi test tích hợp đạt.

@@ -1,4 +1,5 @@
 import app from './app.js';
+import { stopTestingWorker } from './jobs/testingRunner.js';
 import { startMonitorScheduler, stopMonitorScheduler } from './jobs/monitorScheduler.js';
 import { prisma } from './lib/prisma.js';
 
@@ -17,6 +18,7 @@ async function shutdown(signal) {
   shuttingDown = true;
   console.log(`Received ${signal}. Shutting down...`);
   // Stop claiming more work. Allow active checks to finish before closing HTTP server.
+  try { await stopTestingWorker(); } catch (error) { console.error('Test runner shutdown failed', error?.code); }
   try { await stopMonitorScheduler(); } catch (error) { console.error('Scheduler shutdown failed', error?.code); }
   await new Promise((resolve) => {
     server.close((error) => {

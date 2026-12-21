@@ -68,6 +68,8 @@ enum IncidentStatus {
 
 model User {
   pushSubscriptions PushSubscription[]
+  testCollections TestCollection[]
+  testRuns TestRun[]
   id           String   @id @default(uuid()) @db.Uuid
   name         String   @db.VarChar(100)
   email        String   @unique @db.VarChar(255)
@@ -351,4 +353,89 @@ model PushDelivery {
   @@unique([notificationId, subscriptionId])
   @@index([status, nextAttemptAt])
   @@map("push_deliveries")
+}
+
+// API Monitor v4.0 Testing Center — additive
+
+enum TestRunStatus {
+  PENDING
+  RUNNING
+  PASSED
+  FAILED
+  CANCELLED
+}
+
+enum TestStepStatus {
+  PENDING
+  RUNNING
+  PASSED
+  FAILED
+  SKIPPED
+  CANCELLED
+}
+
+model TestCollection {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  name String @db.VarChar(120)
+  description String @default("") @db.VarChar(500)
+  stopOnFailure Boolean @default(false) @map("stop_on_failure")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  steps TestCollectionStep[]
+  runs TestRun[]
+  @@index([userId, updatedAt])
+  @@map("test_collections")
+}
+
+model TestCollectionStep {
+  id String @id @default(uuid()) @db.Uuid
+  collectionId String @map("collection_id") @db.Uuid
+  requestId String @map("request_id") @db.Uuid
+  position Int
+  collection TestCollection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  @@unique([collectionId, position])
+  @@map("test_collection_steps")
+}
+
+model TestRun {
+  id String @id @default(uuid()) @db.Uuid
+  collectionId String @map("collection_id") @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  status TestRunStatus @default(PENDING)
+  stopOnFailure Boolean @default(false) @map("stop_on_failure")
+  cancelRequested Boolean @default(false) @map("cancel_requested")
+  // Unique active owner key. NULL for completed runs (PostgreSQL allows multiple NULLs).
+  activeRunUserId String? @unique(map: "test_runs_one_active_per_user") @map("active_run_user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  startedAt DateTime? @map("started_at") @db.Timestamptz(3)
+  finishedAt DateTime? @map("finished_at") @db.Timestamptz(3)
+  collection TestCollection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  steps TestRunStep[]
+  @@index([userId, status])
+  @@index([collectionId, createdAt])
+  @@map("test_runs")
+}
+
+model TestRunStep {
+  id String @id @default(uuid()) @db.Uuid
+  runId String @map("run_id") @db.Uuid
+  position Int
+  requestId String @map("request_id") @db.Uuid
+  requestUpdatedAt DateTime @map("request_updated_at") @db.Timestamptz(3)
+  name String @db.VarChar(150)
+  method HttpMethod
+  status TestStepStatus @default(PENDING)
+  httpStatus Int? @map("http_status")
+  responseTimeMs Int? @map("response_time_ms")
+  executionId String? @map("execution_id") @db.Uuid
+  errorCode String? @map("error_code") @db.VarChar(80)
+  assertions Json?
+  startedAt DateTime? @map("started_at") @db.Timestamptz(3)
+  finishedAt DateTime? @map("finished_at") @db.Timestamptz(3)
+  run TestRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  @@unique([runId, position])
+  @@map("test_run_steps")
 }

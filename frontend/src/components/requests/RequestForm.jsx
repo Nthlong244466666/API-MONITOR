@@ -19,6 +19,7 @@ export default function RequestForm({ initialRequest, busy, error, onClose, onSa
   const [method, setMethod] = useState(initialRequest?.method ?? "GET");
   const [url, setUrl] = useState(initialRequest?.url ?? "");
   const [clearQuery, setClearQuery] = useState(false);
+  const [confirmClose, setConfirmClose] = useState(false);
   const original = {
     name: initialRequest?.name ?? "",
     method: initialRequest?.method ?? "GET",
@@ -35,7 +36,7 @@ export default function RequestForm({ initialRequest, busy, error, onClose, onSa
 
   function tryClose() {
     if (busy) return;
-    if (dirty && !window.confirm("Discard your unsaved changes?")) return;
+    if (dirty) { setConfirmClose(true); return; }
     onClose();
   }
 
@@ -76,6 +77,7 @@ export default function RequestForm({ initialRequest, busy, error, onClose, onSa
             </div>
           )}
         </div>
+        {confirmClose && <div role="group" aria-label="Xác nhận bỏ thay đổi" className="rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm text-ink"><p className="font-semibold">Bỏ thay đổi chưa lưu?</p><p className="mt-1 text-muted">Nếu đóng biểu mẫu, các thay đổi chưa lưu sẽ bị mất.</p><div className="mt-3 flex justify-end gap-2"><button type="button" onClick={() => setConfirmClose(false)} className="rounded-lg border border-line px-3 py-2 hover:bg-panel-hover">Tiếp tục chỉnh sửa</button><button type="button" onClick={onClose} className="rounded-lg bg-down px-3 py-2 font-semibold text-white">Bỏ thay đổi</button></div></div>}
         {error && <p role="alert" className="rounded-lg border border-down/40 bg-down/10 p-3 text-sm text-down">{error.message || "Save failed."}</p>}
         <div className="flex justify-end gap-3 border-t border-line pt-4">
           <button type="button" onClick={tryClose} disabled={busy} className="rounded-lg border border-line px-4 py-2 text-sm hover:bg-panel-hover disabled:opacity-50">Cancel</button>

@@ -6,6 +6,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { createRequestApi, requestLibraryPath } from "../services/requestApi";
 import AssertionPanel from "../components/requests/AssertionPanel";
 import ExecutionHistoryPanel from "../components/requests/ExecutionHistoryPanel";
+import ActionDialog from "../components/ui/ActionDialog";
 
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
 const input = "w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink outline-none placeholder:text-muted focus:border-brand disabled:opacity-50";
@@ -40,6 +41,7 @@ export default function RequestStudio() {
   const [form, setForm] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busyAction, setBusyAction] = useState(null);
+  const [confirmRevert, setConfirmRevert] = useState(false);
   const busy = busyAction !== null;
   const busyRef = useRef(false);
   const [error, setError] = useState("");
@@ -220,7 +222,7 @@ export default function RequestStudio() {
               </div>
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
                 <div className="flex gap-2">
-                  <button type="button" disabled={busy} className={secondaryButton} onClick={()=>{if(draftChanged&&!window.confirm("Bỏ những thay đổi chưa lưu và tải lại?"))return;setRevision(x=>x+1);}}><RefreshCw size={15}/> Hoàn tác</button>
+                  <button type="button" disabled={busy} className={secondaryButton} onClick={()=>{if(draftChanged){setConfirmRevert(true);return;}setRevision(x=>x+1);}}><RefreshCw size={15}/> Hoàn tác</button>
                   <button type="submit" disabled={busy||!valid||!draftChanged} className={secondaryButton}><Save size={16}/> {busyAction === "save" ? "Đang lưu..." : "Save"}</button>
                   <button type="button" disabled={busy||draftChanged} onClick={execute} className={`${primaryButton} shadow-lg shadow-brand/20`}><Play size={16}/> {busyAction === "send" ? "Đang chạy..." : "Send"}</button>
                 </div>
@@ -279,6 +281,7 @@ export default function RequestStudio() {
           </section>
         </>}
       </div>
+      <ActionDialog open={confirmRevert} title="Hoàn tác thay đổi?" description="Các thay đổi chưa lưu sẽ bị mất. Bạn có muốn tải lại cấu hình đã lưu?" confirmLabel="Hoàn tác" onClose={()=>setConfirmRevert(false)} onConfirm={()=>{setConfirmRevert(false);setRevision(x=>x+1);}}/>
     </>
   );
 }

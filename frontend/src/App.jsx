@@ -7,6 +7,7 @@ import Workspaces from "./pages/Workspaces";
 import WorkspaceProjects from "./pages/WorkspaceProjects";
 import ProjectDetail from "./pages/ProjectDetail";
 import Requests from "./pages/Requests";
+import TestingCenter from "./pages/TestingCenter";
 import ProjectRequests from "./pages/ProjectRequests";
 import RequestStudio from "./pages/RequestStudio";
 import Monitors from "./pages/Monitors";
@@ -32,6 +33,7 @@ export default function App() {
             <Route path="workspaces/:workspaceId/projects/:projectId/requests" element={<ProjectRequests />} />
             <Route path="workspaces/:workspaceId/projects/:projectId/requests/:requestId" element={<RequestStudio />} />
             <Route path="requests" element={<Requests />} />
+            <Route path="testing" element={<TestingCenter />} />
             <Route path="monitors" element={<Monitors />} />
             <Route path="monitors/:monitorId" element={<MonitorDetail />} />
             <Route path="incidents" element={<Incidents />} />
