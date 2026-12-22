@@ -7,7 +7,7 @@ export function createTestingApi(apiFetch) {
     createCollection: payload => apiFetch(`${url}/collections`, { method: 'POST', body: payload }),
     updateCollection: (id, payload) => apiFetch(`${url}/collections/${enc(id)}`, { method: 'PATCH', body: payload }),
     deleteCollection: id => apiFetch(`${url}/collections/${enc(id)}`, { method: 'DELETE' }),
-    run: id => apiFetch(`${url}/collections/${enc(id)}/runs`, { method: 'POST', body: {} }),
+    run: (id, environmentId = null) => apiFetch(`${url}/collections/${enc(id)}/runs`, { method: 'POST', body: { environmentId } }),
     runs: (id, page = 1) => apiFetch(`${url}/collections/${enc(id)}/runs?page=${page}`),
     getRun: id => apiFetch(`${url}/runs/${enc(id)}`),
     cancel: id => apiFetch(`${url}/runs/${enc(id)}/cancel`, { method: 'POST', body: {} }),

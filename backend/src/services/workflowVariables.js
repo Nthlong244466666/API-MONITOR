@@ -1,0 +1,51 @@
+// Runtime-only workflow variable resolution. Do not log values or expose them in reports.
+const VARIABLE_RE = /\{\{\s*([A-Za-z_][A-Za-z0-9_]{0,63})\s*\}\}/g;
+const PATH_RE = /^[A-Za-z_$][\w$]*(?:\.(?:[A-Za-z_$][\w$]*|\d+))*$/;
+
+export class WorkflowVariableError extends Error {
+  constructor(code) { super(code); this.name = 'WorkflowVariableError'; this.code = code; }
+}
+
+export function interpolate(text, values) {
+  if (typeof text !== 'string') return text;
+  const missing = new Set();
+  const result = text.replace(VARIABLE_RE, (_match, name) => {
+    if (!Object.hasOwn(values, name) || values[name] === undefined || values[name] === null) { missing.add(name); return ''; }
+    return String(values[name]);
+  });
+  if (missing.size) throw new WorkflowVariableError('VARIABLE_MISSING');
+  if (/\{\{/.test(result)) throw new WorkflowVariableError('VARIABLE_UNRESOLVED');
+  return result;
+}
+
+export function resolveRequest(target, values) {
+  const transform = value => {
+    if (typeof value === 'string') return interpolate(value, values);
+    if (Array.isArray(value)) return value.map(transform);
+    if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, val]) => [key, transform(val)]));
+    return value;
+  };
+  return { ...target, url: interpolate(target.url, values), headers: transform(target.headers ?? {}), body: transform(target.body ?? null) };
+}
+
+export function extractJson(body, rules) {
+  if (!rules?.length) return {};
+  if (typeof body !== 'string' || Buffer.byteLength(body, 'utf8') > 1024 * 1024) throw new WorkflowVariableError('EXTRACTION_BODY_INVALID');
+  let parsed;
+  try { parsed = JSON.parse(body); } catch { throw new WorkflowVariableError('EXTRACTION_NOT_JSON'); }
+  const output = Object.create(null);
+  for (const rule of rules) {
+    if (!/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(rule.name) || !PATH_RE.test(rule.path)) throw new WorkflowVariableError('EXTRACTION_RULE_INVALID');
+    const tokens = rule.path.split('.');
+    if (tokens.some(t => ['__proto__', 'constructor', 'prototype'].includes(t))) throw new WorkflowVariableError('EXTRACTION_RULE_INVALID');
+    let value = parsed;
+    for (const part of tokens) {
+      if (!value || typeof value !== 'object' || !Object.hasOwn(value, part)) throw new WorkflowVariableError('EXTRACTION_PATH_MISSING');
+      value = value[part];
+    }
+    if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'boolean') throw new WorkflowVariableError('EXTRACTION_TYPE_INVALID');
+    if (String(value).length > 4096) throw new WorkflowVariableError('EXTRACTION_VALUE_TOO_LONG');
+    output[rule.name] = String(value);
+  }
+  return output;
+}

@@ -1,3 +1,4 @@
+
 import { Routes, Route, Navigate } from "react-router";
 import { AuthProvider } from "./contexts/AuthContext";
 import ProtectedRoute from "./components/auth/ProtectedRoute";
@@ -8,6 +9,7 @@ import WorkspaceProjects from "./pages/WorkspaceProjects";
 import ProjectDetail from "./pages/ProjectDetail";
 import Requests from "./pages/Requests";
 import TestingCenter from "./pages/TestingCenter";
+import Environments from "./pages/Environments";
 import ProjectRequests from "./pages/ProjectRequests";
 import RequestStudio from "./pages/RequestStudio";
 import Monitors from "./pages/Monitors";
@@ -17,10 +19,10 @@ import IncidentDetail from "./pages/IncidentDetail";
 import Notifications from "./pages/Notifications";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
-
 export default function App() {
   return (
     <AuthProvider>
+      
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
@@ -34,6 +36,7 @@ export default function App() {
             <Route path="workspaces/:workspaceId/projects/:projectId/requests/:requestId" element={<RequestStudio />} />
             <Route path="requests" element={<Requests />} />
             <Route path="testing" element={<TestingCenter />} />
+            <Route path="environments" element={<Environments />} />
             <Route path="monitors" element={<Monitors />} />
             <Route path="monitors/:monitorId" element={<MonitorDetail />} />
             <Route path="incidents" element={<Incidents />} />
@@ -43,6 +46,7 @@ export default function App() {
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      
     </AuthProvider>
   );
 }

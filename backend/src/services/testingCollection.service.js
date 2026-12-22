@@ -6,8 +6,8 @@ import { enqueueTestRun } from '../jobs/testingRunner.js';
 const notFound = () => new HttpError(404, 'COLLECTION_NOT_FOUND', 'Không tìm thấy bộ kiểm thử.');
 const owns = (userId) => ({ userId });
 const selectCollection = { id: true, name: true, description: true, stopOnFailure: true, createdAt: true, updatedAt: true,
-  steps: { orderBy: { position: 'asc' }, select: { id: true, position: true, requestId: true } } };
-const selectRun = { id: true, collectionId: true, status: true, stopOnFailure: true, cancelRequested: true, startedAt: true, finishedAt: true, createdAt: true,
+  steps: { orderBy: { position: 'asc' }, select: { id: true, position: true, requestId: true, extractRules: true, urlTemplate: true } } };
+const selectRun = { id: true, collectionId: true, environmentId: true, status: true, stopOnFailure: true, cancelRequested: true, startedAt: true, finishedAt: true, createdAt: true,
   steps: { orderBy: { position: 'asc' }, select: { id: true, position: true, requestId: true, name: true, method: true, status: true, httpStatus: true, responseTimeMs: true, errorCode: true, assertions: true, executionId: true, startedAt: true, finishedAt: true } } };
 
 async function ensureRequests(userId, steps, tx = prisma) {
@@ -39,7 +39,7 @@ export async function createCollection(userId, data) {
     const count = await tx.testCollection.count({ where: owns(userId) });
     if (count >= MAX_COLLECTIONS) throw new HttpError(409, 'COLLECTION_LIMIT', 'Đã đạt giới hạn 100 Collection.');
     return tx.testCollection.create({ data: { userId, name: data.name, description: data.description ?? '', stopOnFailure: data.stopOnFailure ?? false,
-      steps: { create: data.steps.map((s, i) => ({ requestId: s.requestId, position: i })) } }, select: selectCollection });
+      steps: { create: data.steps.map((s, i) => ({ requestId: s.requestId, position: i, extractRules: s.extractRules ?? [], urlTemplate: s.urlTemplate || null })) } }, select: selectCollection });
   });
 }
 export async function updateCollection(userId, id, data) {
@@ -53,7 +53,7 @@ export async function updateCollection(userId, id, data) {
     if (!updated.count) throw notFound();
     if (data.steps) {
       await tx.testCollectionStep.deleteMany({ where: { collectionId: id } });
-      await tx.testCollectionStep.createMany({ data: data.steps.map((s, i) => ({ collectionId: id, requestId: s.requestId, position: i })) });
+      await tx.testCollectionStep.createMany({ data: data.steps.map((s, i) => ({ collectionId: id, requestId: s.requestId, position: i, extractRules: s.extractRules ?? [], urlTemplate: s.urlTemplate || null })) });
     }
     return tx.testCollection.findUnique({ where: { id }, select: selectCollection });
   });
@@ -73,7 +73,11 @@ export async function deleteCollection(userId, id) {
     throw error;
   }
 }
-export async function createRun(userId, collectionId) {
+export async function createRun(userId, collectionId, environmentId = null) {
+  if (environmentId) {
+    const env = await prisma.apiEnvironment.findFirst({ where: { id: environmentId, userId }, select: { id: true } });
+    if (!env) throw new HttpError(404, 'ENVIRONMENT_NOT_FOUND', 'Không tìm thấy môi trường.');
+  }
   const collection = await getCollection(userId, collectionId);
   if (!collection.steps.length) throw new HttpError(400, 'EMPTY_COLLECTION', 'Collection chưa có bước kiểm thử.');
   const refs = await ensureRequests(userId, collection.steps);
@@ -85,8 +89,8 @@ export async function createRun(userId, collectionId) {
   try {
     // Unique activeRunUserId enforced by PostgreSQL: concurrent requests cannot launch
     // a second active run for the same user, even across backend processes.
-    run = await prisma.testRun.create({ data: { collectionId, userId, activeRunUserId: userId, stopOnFailure: collection.stopOnFailure,
-      steps: { create: collection.steps.map((s, i) => ({ position: i, requestId: s.requestId, requestUpdatedAt: refs.get(s.requestId).updatedAt, name: refs.get(s.requestId).name, method: refs.get(s.requestId).method })) } }, select: selectRun });
+    run = await prisma.testRun.create({ data: { collectionId, userId, environmentId, activeRunUserId: userId, stopOnFailure: collection.stopOnFailure,
+      steps: { create: collection.steps.map((s, i) => ({ position: i, requestId: s.requestId, requestUpdatedAt: refs.get(s.requestId).updatedAt, extractRules: s.extractRules ?? [], urlTemplate: s.urlTemplate || null, name: refs.get(s.requestId).name, method: refs.get(s.requestId).method })) } }, select: selectRun });
   } catch (error) {
     if (error?.code === 'P2002') throw new HttpError(409, 'RUN_ALREADY_ACTIVE', 'Tài khoản đã có lượt kiểm thử đang chờ hoặc chạy.');
     throw error;

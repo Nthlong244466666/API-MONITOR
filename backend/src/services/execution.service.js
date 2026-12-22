@@ -1,4 +1,5 @@
 import { prisma } from '../lib/prisma.js';
+import { resolveRequest, extractJson } from './workflowVariables.js';
 import { decryptRequestForExecution } from '../lib/secretsVault.js';
 import { HttpError } from '../utils/HttpError.js';
 import { safeHttpRequest } from '../lib/safeHttpClient.js';
@@ -20,11 +21,12 @@ function errorCode(error) {
   if (code === 'RESPONSE_TOO_LARGE') return 'RESPONSE_TOO_LARGE';
   if (code === 'DNS_ERROR' || code === 'ENOTFOUND' || code === 'EAI_AGAIN') return 'DNS_ERROR';
   if (code === 'INVALID_REQUEST_CONFIG') return 'INVALID_REQUEST_CONFIG';
+  if (typeof code === 'string' && code.startsWith('EXTRACTION_')) return code;
   if (['ECONNRESET','ECONNREFUSED','EHOSTUNREACH','ENETUNREACH','ERR_TLS_CERT_ALTNAME_INVALID','UNABLE_TO_VERIFY_LEAF_SIGNATURE','CERT_HAS_EXPIRED'].includes(code)) return 'NETWORK_ERROR';
   return 'NETWORK_ERROR';
 }
 
-export async function executeSavedRequest(userId, workspaceId, projectId, requestId) {
+export async function executeSavedRequest(userId, workspaceId, projectId, requestId, workflow = null) {
   return withExecutionSlot(userId, async () => {
     const saved = await prisma.apiRequest.findFirst({
       where: { id: requestId, ...scope(userId, workspaceId, projectId) },
@@ -34,7 +36,8 @@ export async function executeSavedRequest(userId, workspaceId, projectId, reques
       },
     });
     if (!saved) throw new HttpError(404, 'REQUEST_NOT_FOUND', 'API request not found');
-    const target = decryptRequestForExecution(saved);
+    const decrypted = decryptRequestForExecution(saved);
+    const target = workflow ? resolveRequest({ ...decrypted, url: workflow.urlTemplate || decrypted.url }, workflow.values) : decrypted;
 
     // Unsafe targets are rejected BEFORE any network attempt or history record.
     // No invalid network address can be used to probe the server's internal network.
@@ -51,6 +54,7 @@ export async function executeSavedRequest(userId, workspaceId, projectId, reques
     let assertionResults = [];
     let isSuccess = false;
     let errorMessage = null;
+    let workflowValues = {};
     const startedAt = performance.now();
 
     try {
@@ -62,6 +66,7 @@ export async function executeSavedRequest(userId, workspaceId, projectId, reques
       // is returned for the current request only, and never placed into logs.
       responseBody = sanitized.preview;
       responseHeaders = sanitized.headers;
+      if (workflow?.extractRules?.length) workflowValues = extractJson(result.responseBody, workflow.extractRules);
       const evaluated = evaluateAssertions(saved.assertions, result);
       assertionResults = evaluated.items;
       isSuccess = evaluated.isSuccess;
@@ -92,6 +97,7 @@ export async function executeSavedRequest(userId, workspaceId, projectId, reques
       executedAt: execution.executedAt,
       statusCode, responseTimeMs, isSuccess, responseBody, responseHeaders,
       assertionResults, errorMessage,
+      ...(workflow ? { workflowValues } : {}),
     };
   });
 }

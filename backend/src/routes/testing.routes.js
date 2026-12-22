@@ -9,7 +9,8 @@ const router = Router();
 router.use(requireAuth);
 router.use((_req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); });
 const uuid = z.uuid();
-const steps = z.array(z.object({ requestId: uuid }).strict()).min(1).max(30).refine(v => new Set(v.map(x => x.requestId)).size === v.length, 'Không được trùng request.');
+const extraction = z.object({ name: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,63}$/), path: z.string().max(256).regex(/^[A-Za-z_$][\w$]*(?:\.(?:[A-Za-z_$][\w$]*|\d+))*$/) }).strict();
+const steps = z.array(z.object({ requestId: uuid, extractRules: z.array(extraction).max(5).default([]), urlTemplate: z.string().max(2048).nullable().optional() }).strict()).min(1).max(30).refine(v => new Set(v.map(x => x.requestId)).size === v.length, 'Không được trùng request.');
 const create = z.object({ name: z.string().trim().min(2).max(120), description: z.string().trim().max(500).default(''), stopOnFailure: z.boolean().default(false), steps }).strict();
 const patch = create.partial().refine(x => Object.keys(x).length > 0);
 const listing = z.object({ search: z.string().trim().max(100).default(''), runState: z.enum(['ALL','HAS_RUNS','NEVER_RUN']).default('ALL'), page: z.coerce.number().int().min(1).max(10000).default(1), limit: z.coerce.number().int().min(1).max(50).default(20) }).strict();
@@ -17,7 +18,19 @@ const runListing = listing.omit({ search: true, runState: true });
 const ids = z.object({ left: uuid, right: uuid }).strict().refine(x => x.left !== x.right);
 const parse = (schema, value) => {
   const result = schema.safeParse(value);
-  if (!result.success) throw new HttpError(400, 'INVALID_INPUT', 'Dữ liệu gửi lên không hợp lệ.');
+  if (!result.success) {
+    const first = result.error.issues[0];
+    const p = first?.path || [];
+    const index = p[0] === 'steps' && typeof p[1] === 'number' ? p[1] + 1 : null;
+    let message = 'Dữ liệu gửi lên không hợp lệ.';
+    if (index && p.includes('extractRules')) {
+      if (p.includes('name')) message = `Bước ${index}: Tên biến trích xuất phải bắt đầu bằng chữ hoặc _, không có dấu cách.`;
+      else if (p.includes('path')) message = `Bước ${index}: JSON Path không hợp lệ (ví dụ id hoặc data.token).`;
+      else message = `Bước ${index}: Cần điền đủ tên biến và JSON Path.`;
+    } else if (index && p.includes('urlTemplate')) message = `Bước ${index}: URL Template không hợp lệ hoặc quá dài.`;
+    else if (p.includes('name')) message = 'Tên Collection cần từ 2 đến 120 ký tự.';
+    throw new HttpError(400, 'INVALID_INPUT', message);
+  }
   return result.data;
 };
 const wrap = handler => async (req, res) => res.json({ success: true, data: await handler(req) });
@@ -26,7 +39,10 @@ router.post('/collections', wrap(req => service.createCollection(req.user.id, pa
 router.get('/collections/:id', wrap(req => service.getCollection(req.user.id, parse(uuid, req.params.id))));
 router.patch('/collections/:id', wrap(req => service.updateCollection(req.user.id, parse(uuid, req.params.id), parse(patch, req.body))));
 router.delete('/collections/:id', wrap(req => service.deleteCollection(req.user.id, parse(uuid, req.params.id))));
-router.post('/collections/:id/runs', executionRateLimit, wrap(req => service.createRun(req.user.id, parse(uuid, req.params.id))));
+router.post('/collections/:id/runs', executionRateLimit, wrap(req => {
+  const body = parse(z.object({ environmentId: uuid.nullable().optional() }).strict(), req.body ?? {});
+  return service.createRun(req.user.id, parse(uuid, req.params.id), body.environmentId ?? null);
+}));
 router.get('/collections/:id/runs', wrap(req => service.listRuns(req.user.id, parse(uuid, req.params.id), parse(runListing, req.query))));
 router.get('/runs/:id', wrap(req => service.getRun(req.user.id, parse(uuid, req.params.id))));
 router.post('/runs/:id/cancel', wrap(req => service.cancelRun(req.user.id, parse(uuid, req.params.id))));

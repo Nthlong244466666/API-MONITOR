@@ -68,6 +68,7 @@ enum IncidentStatus {
 
 model User {
   pushSubscriptions PushSubscription[]
+  environments ApiEnvironment[]
   testCollections TestCollection[]
   testRuns TestRun[]
   id           String   @id @default(uuid()) @db.Uuid
@@ -390,6 +391,8 @@ model TestCollection {
 }
 
 model TestCollectionStep {
+  urlTemplate String? @map("url_template") @db.VarChar(2048)
+  extractRules Json @default("[]") @map("extract_rules")
   id String @id @default(uuid()) @db.Uuid
   collectionId String @map("collection_id") @db.Uuid
   requestId String @map("request_id") @db.Uuid
@@ -400,6 +403,7 @@ model TestCollectionStep {
 }
 
 model TestRun {
+  environmentId String? @map("environment_id") @db.Uuid
   id String @id @default(uuid()) @db.Uuid
   collectionId String @map("collection_id") @db.Uuid
   userId String @map("user_id") @db.Uuid
@@ -420,6 +424,8 @@ model TestRun {
 }
 
 model TestRunStep {
+  urlTemplate String? @map("url_template") @db.VarChar(2048)
+  extractRules Json @default("[]") @map("extract_rules")
   id String @id @default(uuid()) @db.Uuid
   runId String @map("run_id") @db.Uuid
   position Int
@@ -438,4 +444,32 @@ model TestRunStep {
   run TestRun @relation(fields: [runId], references: [id], onDelete: Cascade)
   @@unique([runId, position])
   @@map("test_run_steps")
+}
+
+// API Monitor v4.1-A - Environments
+model ApiEnvironment {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  name        String   @db.VarChar(80)
+  description String   @default("") @db.VarChar(300)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  variables   ApiEnvironmentVariable[]
+  @@unique([userId, name])
+  @@index([userId])
+  @@map("api_environments")
+}
+model ApiEnvironmentVariable {
+  id             String   @id @default(uuid()) @db.Uuid
+  environmentId  String   @map("environment_id") @db.Uuid
+  name           String   @db.VarChar(64)
+  encryptedValue String   @map("encrypted_value")
+  isSecret       Boolean  @default(false) @map("is_secret")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  environment    ApiEnvironment @relation(fields: [environmentId], references: [id], onDelete: Cascade)
+  @@unique([environmentId, name])
+  @@index([environmentId])
+  @@map("api_environment_variables")
 }
