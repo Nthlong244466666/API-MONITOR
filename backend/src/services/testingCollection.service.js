@@ -1,24 +1,33 @@
+// API_MONITOR_V45_SCENARIOS_REGRESSION
+// API_MONITOR_V41C_UX_DRAFT_FIX
+// API_MONITOR_V41C_WORKFLOW_RUNNER
 import { prisma } from '../lib/prisma.js';
 import { HttpError } from '../utils/HttpError.js';
 import { MAX_COLLECTIONS, MAX_RUNS_PER_COLLECTION, MAX_STEPS, compareRuns, summarizeSteps } from './testingRules.js';
 import { enqueueTestRun } from '../jobs/testingRunner.js';
+import { validateWorkflowMethod } from './workflowPolicy.js';
 
 const notFound = () => new HttpError(404, 'COLLECTION_NOT_FOUND', 'Không tìm thấy bộ kiểm thử.');
 const owns = (userId) => ({ userId });
 const selectCollection = { id: true, name: true, description: true, stopOnFailure: true, createdAt: true, updatedAt: true,
-  steps: { orderBy: { position: 'asc' }, select: { id: true, position: true, requestId: true, extractRules: true, urlTemplate: true } } };
+  steps: { orderBy: { position: 'asc' }, select: { id: true, position: true, requestId: true, extractRules: true, urlTemplate: true, workflowPolicy: true } } };
 const selectRun = { id: true, collectionId: true, environmentId: true, status: true, stopOnFailure: true, cancelRequested: true, startedAt: true, finishedAt: true, createdAt: true,
-  steps: { orderBy: { position: 'asc' }, select: { id: true, position: true, requestId: true, name: true, method: true, status: true, httpStatus: true, responseTimeMs: true, errorCode: true, assertions: true, executionId: true, startedAt: true, finishedAt: true } } };
+  steps: { orderBy: { position: 'asc' }, select: { id: true, position: true, requestId: true, name: true, method: true, status: true, httpStatus: true, responseTimeMs: true, errorCode: true, assertions: true, executionId: true, attempts: true, retryLog: true, skipReason: true, startedAt: true, finishedAt: true } } };
 
 async function ensureRequests(userId, steps, tx = prisma) {
   const ids = steps.map(x => x.requestId);
-  if (!ids.length || ids.length > MAX_STEPS || new Set(ids).size !== ids.length) throw new HttpError(400, 'INVALID_STEPS', 'Cần từ 1 đến 30 API khác nhau.');
+  if (ids.length > MAX_STEPS || new Set(ids).size !== ids.length) throw new HttpError(400, 'INVALID_STEPS', 'Cần từ 1 đến 30 API khác nhau.');
   const list = await tx.apiRequest.findMany({ where: { id: { in: ids }, project: { is: { workspace: { is: { ownerId: userId } } } } }, select: { id: true, name: true, method: true, updatedAt: true } });
   if (list.length !== ids.length) throw new HttpError(404, 'REQUEST_NOT_FOUND', 'Một số API không thuộc tài khoản hoặc đã bị xóa.');
+  const byId = new Map(list.map(x => [x.id,x]));
+  for (const step of steps) {
+    try { validateWorkflowMethod(byId.get(step.requestId).method, step.workflowPolicy); }
+    catch { throw new HttpError(400, 'WORKFLOW_POLICY_INVALID', 'Workflow không hợp lệ hoặc yêu cầu xác nhận Retry cho phương thức có thể thay đổi dữ liệu.'); }
+  }
   return new Map(list.map(x => [x.id, x]));
 }
 export async function listCollections(userId, { search = '', page = 1, limit = 20, runState = 'ALL' } = {}) {
-  const where = { ...owns(userId), ...(search ? { name: { contains: search, mode: 'insensitive' } } : {}), ...(runState === 'HAS_RUNS' ? { runs: { some: {} } } : runState === 'NEVER_RUN' ? { runs: { none: {} } } : {}) };
+  const where = { ...owns(userId), scenario: { is: null }, ...(search ? { name: { contains: search, mode: 'insensitive' } } : {}), ...(runState === 'HAS_RUNS' ? { runs: { some: {} } } : runState === 'NEVER_RUN' ? { runs: { none: {} } } : {}) };
   const [items, total] = await Promise.all([
     prisma.testCollection.findMany({ where, orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }], skip: (page - 1) * limit, take: limit, select: { ...selectCollection, _count: { select: { runs: true } } } }),
     prisma.testCollection.count({ where }),
@@ -39,10 +48,11 @@ export async function createCollection(userId, data) {
     const count = await tx.testCollection.count({ where: owns(userId) });
     if (count >= MAX_COLLECTIONS) throw new HttpError(409, 'COLLECTION_LIMIT', 'Đã đạt giới hạn 100 Collection.');
     return tx.testCollection.create({ data: { userId, name: data.name, description: data.description ?? '', stopOnFailure: data.stopOnFailure ?? false,
-      steps: { create: data.steps.map((s, i) => ({ requestId: s.requestId, position: i, extractRules: s.extractRules ?? [], urlTemplate: s.urlTemplate || null })) } }, select: selectCollection });
+      steps: { create: data.steps.map((s, i) => ({ requestId: s.requestId, position: i, extractRules: s.extractRules ?? [], urlTemplate: s.urlTemplate || null, workflowPolicy: s.workflowPolicy ?? undefined })) } }, select: selectCollection });
   });
 }
 export async function updateCollection(userId, id, data) {
+  if(await prisma.testScenario.count({where:{userId,collectionId:id}})) throw new HttpError(409,'SCENARIO_MANAGED_COLLECTION','Chỉnh sửa Scenario trong Scenarios & Regression.');
   await getCollection(userId, id);
   // Changing the step list during execution would make the displayed collection diverge.
   const active = await prisma.testRun.count({ where: { collectionId: id, userId, status: { in: ['PENDING', 'RUNNING'] } } });
@@ -53,12 +63,13 @@ export async function updateCollection(userId, id, data) {
     if (!updated.count) throw notFound();
     if (data.steps) {
       await tx.testCollectionStep.deleteMany({ where: { collectionId: id } });
-      await tx.testCollectionStep.createMany({ data: data.steps.map((s, i) => ({ collectionId: id, requestId: s.requestId, position: i, extractRules: s.extractRules ?? [], urlTemplate: s.urlTemplate || null })) });
+      await tx.testCollectionStep.createMany({ data: data.steps.map((s, i) => ({ collectionId: id, requestId: s.requestId, position: i, extractRules: s.extractRules ?? [], urlTemplate: s.urlTemplate || null, workflowPolicy: s.workflowPolicy ?? undefined })) });
     }
     return tx.testCollection.findUnique({ where: { id }, select: selectCollection });
   });
 }
 export async function deleteCollection(userId, id) {
+  if(await prisma.testScenario.count({where:{userId,collectionId:id}})) throw new HttpError(409,'SCENARIO_MANAGED_COLLECTION','Xóa Scenario trong Scenarios & Regression.');
   try {
     return await prisma.$transaction(async tx => {
       const active = await tx.testRun.count({ where: { collectionId: id, userId, status: { in: ['PENDING', 'RUNNING'] } } });
@@ -73,14 +84,15 @@ export async function deleteCollection(userId, id) {
     throw error;
   }
 }
-export async function createRun(userId, collectionId, environmentId = null) {
+export async function createRun(userId, collectionId, environmentId = null, iterationDataCiphertext = null, internalScenario = false, scenarioIterationId = null) {
   if (environmentId) {
     const env = await prisma.apiEnvironment.findFirst({ where: { id: environmentId, userId }, select: { id: true } });
     if (!env) throw new HttpError(404, 'ENVIRONMENT_NOT_FOUND', 'Không tìm thấy môi trường.');
   }
   const collection = await getCollection(userId, collectionId);
+  if(!internalScenario && await prisma.testScenario.count({where:{userId,collectionId}})) throw new HttpError(409,'SCENARIO_MANAGED_COLLECTION','Chạy Scenario trong Scenarios & Regression.');
   if (!collection.steps.length) throw new HttpError(400, 'EMPTY_COLLECTION', 'Collection chưa có bước kiểm thử.');
-  const refs = await ensureRequests(userId, collection.steps);
+  const refs = await ensureRequests(userId, internalScenario ? [...new Map(collection.steps.map(step => [step.requestId, step])).values()] : collection.steps);
   const active = await prisma.testRun.count({ where: { userId, status: { in: ['PENDING', 'RUNNING'] } } });
   if (active) throw new HttpError(409, 'RUN_ALREADY_ACTIVE', 'Tài khoản đang có lượt kiểm thử chưa hoàn tất.');
   const count = await prisma.testRun.count({ where: { collectionId } });
@@ -89,8 +101,15 @@ export async function createRun(userId, collectionId, environmentId = null) {
   try {
     // Unique activeRunUserId enforced by PostgreSQL: concurrent requests cannot launch
     // a second active run for the same user, even across backend processes.
-    run = await prisma.testRun.create({ data: { collectionId, userId, environmentId, activeRunUserId: userId, stopOnFailure: collection.stopOnFailure,
-      steps: { create: collection.steps.map((s, i) => ({ position: i, requestId: s.requestId, requestUpdatedAt: refs.get(s.requestId).updatedAt, extractRules: s.extractRules ?? [], urlTemplate: s.urlTemplate || null, name: refs.get(s.requestId).name, method: refs.get(s.requestId).method })) } }, select: selectRun });
+    run = await prisma.$transaction(async tx => {
+      const created = await tx.testRun.create({ data: { collectionId, userId, environmentId, activeRunUserId: userId, iterationDataCiphertext, stopOnFailure: collection.stopOnFailure,
+      steps: { create: collection.steps.map((s, i) => ({ position: i, requestId: s.requestId, requestUpdatedAt: refs.get(s.requestId).updatedAt, extractRules: s.extractRules ?? [], urlTemplate: s.urlTemplate || null, workflowPolicy: s.workflowPolicy ?? undefined, name: refs.get(s.requestId).name, method: refs.get(s.requestId).method })) } }, select: selectRun });
+      if(scenarioIterationId){
+        const linked=await tx.testScenarioIteration.updateMany({where:{id:scenarioIterationId,status:'STARTING'},data:{testRunId:created.id,status:'RUNNING'}});
+        if(!linked.count)throw new HttpError(409,'SCENARIO_ITERATION_CHANGED','Lượt dữ liệu đã bị thay đổi.');
+      }
+      return created;
+    });
   } catch (error) {
     if (error?.code === 'P2002') throw new HttpError(409, 'RUN_ALREADY_ACTIVE', 'Tài khoản đã có lượt kiểm thử đang chờ hoặc chạy.');
     throw error;

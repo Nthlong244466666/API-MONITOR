@@ -1,3 +1,6 @@
+// API_MONITOR_V43_AI_WORKSPACE_ASSISTANT
+// API_MONITOR_V41B_UX_FULL_AUDIT_V2
+// API_MONITOR_UI_NAV_SMOOTH_V1
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { Plus, Search, X } from 'lucide-react';
@@ -7,6 +10,7 @@ import { createMonitorApi, monitorDetailPath } from '../services/monitorApi';
 import { createWorkspaceProjectApi } from '../services/workspaceProjectApi';
 import MonitorForm from '../components/monitors/MonitorForm';
 import MonitorStatusBadge from '../components/monitors/MonitorStatusBadge';
+import { getPageCache, putPageCache } from '../lib/pageCache';
 
 const button = 'inline-flex items-center justify-center gap-2 rounded-lg border border-line px-3 py-2 text-sm text-ink transition hover:bg-panel-hover disabled:opacity-40';
 const field = 'min-w-0 rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-brand/60';
@@ -25,12 +29,13 @@ const sortMonitors = (list, sort) => [...list].sort((a, b) => {
 });
 
 export default function Monitors() {
-  const { apiFetch } = useAuth();
+  const { apiFetch, user } = useAuth();
+  const cacheUser = user?.id ?? user?.email;
   const api = useMemo(() => createMonitorApi(apiFetch), [apiFetch]);
   const { workspaceApi, projectApi } = useMemo(() => createWorkspaceProjectApi(apiFetch), [apiFetch]);
-  const [projectNames, setProjectNames] = useState({});
-  const [items, setItems] = useState([]);
-  const [loaded, setLoaded] = useState(false);
+  const [projectNames, setProjectNames] = useState(() => getPageCache(cacheUser,'monitors:projectNames') ?? {});
+  const [items, setItems] = useState(() => getPageCache(cacheUser, 'monitors:list') ?? []);
+  const [loaded, setLoaded] = useState(() => getPageCache(cacheUser, 'monitors:list') !== null);
   const [error, setError] = useState('');
   const [formOpen, setFormOpen] = useState(false);
   const [filter, setFilter] = useState('ALL');
@@ -41,6 +46,7 @@ export default function Monitors() {
   const [busyIds, setBusyIds] = useState([]);
   const pendingIds = useRef(new Set());
   const refresh = useCallback(() => setRevision((n) => n + 1), []);
+  useEffect(() => { const handler = (e) => { if(e.detail?.mode==='monitors') refresh(); }; window.addEventListener('api-monitor:ai-updated',handler); return () => window.removeEventListener('api-monitor:ai-updated',handler); }, [refresh]);
 
   useEffect(() => {
     let active = true;
@@ -50,6 +56,7 @@ export default function Monitors() {
         const fetched = Array.isArray(data) ? data : [];
         const currentById = new Map(previous.map((m) => [m.id, m]));
         const next = fetched.map((m) => pendingIds.current.has(m.id) ? currentById.get(m.id) ?? m : m);
+        putPageCache(cacheUser, 'monitors:list', next);
         return JSON.stringify(previous) === JSON.stringify(next) ? previous : next;
       });
       setError('');
@@ -57,7 +64,7 @@ export default function Monitors() {
       if (active) setError(e?.message ?? 'Không cập nhật được danh sách Monitor.');
     }).finally(() => { if (active) setLoaded(true); });
     return () => { active = false; };
-  }, [api, revision]);
+  }, [api, revision, cacheUser]);
 
   useEffect(() => {
     const tick = () => { if (!document.hidden) refresh(); };
@@ -85,6 +92,7 @@ export default function Monitors() {
           }
         }
         setProjectNames(byId);
+        putPageCache(cacheUser,'monitors:projectNames',byId);
       } catch {
         // Keep the monitor list usable even if project lookup is unavailable.
       }

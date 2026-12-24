@@ -1,3 +1,5 @@
+// API_MONITOR_V41B_UX_FULL_AUDIT_V2
+// API_MONITOR_UI_NAV_SMOOTH_V1
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { AlertTriangle, X } from 'lucide-react';
@@ -6,6 +8,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { createIncidentApi, incidentDetailPath } from '../services/incidentApi';
 import { createMonitorApi } from '../services/monitorApi';
 import IncidentStatusBadge from '../components/notifications/IncidentStatusBadge';
+import { getPageCache, putPageCache } from '../lib/pageCache';
 
 const stamp = (v) => v ? new Date(v).toLocaleString('vi-VN') : '—';
 const explainReason = (reason) => {
@@ -31,10 +34,11 @@ const formatDuration = (start, end, now) => {
 const control = 'rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-line hover:border-brand/50 disabled:opacity-50';
 const filterFocus = { outline: 'none', boxShadow: 'none' };
 export default function Incidents() {
-  const { apiFetch } = useAuth();
+  const { apiFetch, user } = useAuth();
+  const cacheUser = user?.id ?? user?.email;
   const api = useMemo(() => createIncidentApi(apiFetch), [apiFetch]);
   const monitorApi = useMemo(() => createMonitorApi(apiFetch), [apiFetch]);
-  const [monitors, setMonitors] = useState([]);
+  const [monitors, setMonitors] = useState(() => getPageCache(cacheUser,'monitors:list') ?? []);
   const [monitorLoadError, setMonitorLoadError] = useState('');
   const [status, setStatus] = useState('ALL');
   const [monitorId, setMonitorId] = useState('');
@@ -42,8 +46,8 @@ export default function Incidents() {
   const [now, setNow] = useState(() => Date.now());
   const [pages, setPages] = useState(['']);
   const [revision, setRevision] = useState(0);
-  const [result, setResult] = useState({ items: [], hasMore: false, nextCursor: null });
-  const [loaded, setLoaded] = useState(false);
+  const [result, setResult] = useState(() => getPageCache(cacheUser, 'incidents:default') ?? { items: [], hasMore: false, nextCursor: null });
+  const [loaded, setLoaded] = useState(() => getPageCache(cacheUser, 'incidents:default') !== null);
   const [error, setError] = useState('');
   const refresh = useCallback(() => setRevision((n) => n + 1), []);
   const cursor = pages.at(-1);
@@ -51,13 +55,13 @@ export default function Incidents() {
     let active = true;
     api.list({ status, monitorId, cursor, limit: 20 }).then((data) => {
       if (!active) return;
-      setResult((previous) => { const next = { items: data?.items ?? [], hasMore: Boolean(data?.hasMore), nextCursor: data?.nextCursor ?? null }; return JSON.stringify(previous) === JSON.stringify(next) ? previous : next; });
+      setResult((previous) => { const next = { items: data?.items ?? [], hasMore: Boolean(data?.hasMore), nextCursor: data?.nextCursor ?? null }; if (status === 'ALL' && !monitorId && !cursor) putPageCache(cacheUser, 'incidents:default', next); return JSON.stringify(previous) === JSON.stringify(next) ? previous : next; });
       setError('');
     }).catch((e) => {
       if (active) setError(e?.message ?? 'Không cập nhật được Incidents. Dữ liệu đang hiển thị có thể đã cũ.');
     }).finally(() => { if (active) setLoaded(true); });
     return () => { active = false; };
-  }, [api, status, monitorId, cursor, revision]);
+  }, [api, status, monitorId, cursor, revision, cacheUser]);
   useEffect(() => {
     const tick = () => { if (!document.hidden) { setNow(Date.now()); refresh(); } };
     const timer = setInterval(tick, 30_000);
@@ -69,6 +73,7 @@ export default function Incidents() {
     monitorApi.list().then((data) => {
       if (!active) return;
       setMonitors(Array.isArray(data) ? data : []);
+      putPageCache(cacheUser,'monitors:list',Array.isArray(data)?data:[]);
       setMonitorLoadError('');
     }).catch(() => { if (active) setMonitorLoadError('Không tải được danh sách Monitor.'); });
     return () => { active = false; };

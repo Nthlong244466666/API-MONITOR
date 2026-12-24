@@ -1,3 +1,4 @@
+// API_MONITOR_V41C_WORKFLOW_RUNNER
 // Export only the server-approved report object. Never use raw Request bodies,
 // response previews or headers here.
 export function downloadReport(content, name, type) {
@@ -16,6 +17,6 @@ function csvCell(value) {
   return `"${safe.replace(/"/g, '""')}"`;
 }
 export function csvReport(report) {
-  const cols = ['index', 'name', 'method', 'status', 'httpStatus', 'responseTimeMs', 'errorCode'];
-  return [cols.map(csvCell).join(','), ...report.steps.map(step => cols.map(key => csvCell(step[key])).join(','))].join('\r\n');
+  const cols = ['index', 'name', 'method', 'status', 'httpStatus', 'responseTimeMs', 'errorCode', 'attempts', 'skipReason', 'retryTrace'];
+  return [cols.map(csvCell).join(','), ...report.steps.map(step => cols.map(key => csvCell(key === 'retryTrace' ? (Array.isArray(step.retryLog) ? step.retryLog.map(x => [x.attempt,x.status,x.httpStatus ?? '',x.errorCode ?? ''].join(':')).join(' | ') : '') : step[key])).join(','))].join('\r\n');
 }

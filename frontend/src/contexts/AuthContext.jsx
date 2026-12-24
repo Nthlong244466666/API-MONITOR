@@ -1,8 +1,10 @@
+// API_MONITOR_V41B_UX_FULL_AUDIT_V2
 import { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { authService } from "../services/authService";
 import { refreshSession, logoutSession } from "../services/session";
 import { createApiClient } from "../services/apiClient";
 import { removePushOnLogout } from "../services/pushClient";
+import { clearPageCache } from '../lib/pageCache';
 
 const AuthContext = createContext(null);
 const anonymousState = { status: "anonymous", user: null, accessToken: null };
@@ -15,6 +17,7 @@ export function AuthProvider({ children }) {
     setAuth({ status: "authenticated", user: data.user, accessToken: data.accessToken });
   }, []);
   const clearAuth = useCallback(() => {
+    clearPageCache();
     epochRef.current += 1;
     tokenRef.current = null;
     setAuth(anonymousState);

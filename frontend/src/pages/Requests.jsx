@@ -1,3 +1,6 @@
+// API_MONITOR_V43_AI_WORKSPACE_ASSISTANT
+// API_MONITOR_V41B_UX_FULL_AUDIT_V2
+// API_MONITOR_UI_NAV_SMOOTH_V1
 import { useEffect, useMemo, useState } from 'react';
 // API Monitor v4.1-B Cross Navigation & Validation Fix
 import { Link, useSearchParams } from 'react-router';
@@ -6,6 +9,7 @@ import PageHeader from '../components/layout/PageHeader';
 import { useAuth } from '../contexts/AuthContext';
 import { createRequestApi, requestStudioPath } from '../services/requestApi';
 import { createWorkspaceProjectApi } from '../services/workspaceProjectApi';
+import { getPageCache, putPageCache } from '../lib/pageCache';
 import RequestForm from '../components/requests/RequestForm';
 import DeleteRequestDialog from '../components/requests/DeleteRequestDialog';
 
@@ -32,10 +36,11 @@ export default function Requests({ initialWorkspaceId = '', initialProjectId = '
   const [searchParams, setSearchParams] = useSearchParams();
   const initialParam = (key, fallback = '') => searchParams.get(key) ?? fallback;
 
-  const { apiFetch } = useAuth();
+  const { apiFetch, user } = useAuth();
+  const cacheUser = user?.id ?? user?.email;
   const api = useMemo(() => createRequestApi(apiFetch), [apiFetch]);
   const { workspaceApi, projectApi } = useMemo(() => createWorkspaceProjectApi(apiFetch), [apiFetch]);
-  const [workspaces, setWorkspaces] = useState([]);
+  const [workspaces, setWorkspaces] = useState(() => getPageCache(cacheUser, 'workspaces:list') ?? []);
   const [workspaceId, setWorkspaceId] = useState(initialParam('workspaceId', initialWorkspaceId));
   const [projectData, setProjectData] = useState({ workspaceId: null, items: [] });
   const projects = projectData.workspaceId === workspaceId ? projectData.items : [];
@@ -49,12 +54,15 @@ export default function Requests({ initialWorkspaceId = '', initialProjectId = '
   const [tagFilterInput, setTagFilterInput] = useState(initialParam('tag'));
   const [page, setPage] = useState(Math.max(1, Number(initialParam('page', '1')) || 1));
   const [reload, setReload] = useState(0);
-  const [catalogState, setCatalogState] = useState({ key: null, data: { items: [], hasMore: false } });
+  // v4.3: reflect approved AI-created Requests immediately, without F5.
+  useEffect(() => { const handler = (e) => { if(e.detail?.mode==='requests') setReload(n => n + 1); }; window.addEventListener('api-monitor:ai-updated',handler); return () => window.removeEventListener('api-monitor:ai-updated',handler); }, []);
+  const [catalogState, setCatalogState] = useState(() => getPageCache(cacheUser, 'requests:catalog:'+JSON.stringify([query,workspaceId,projectId,method,sort,page,favorites,tagFilter])) ?? { key: null, data: { items: [], hasMore: false } });
   const catalogKey = JSON.stringify([query,workspaceId,projectId,method,sort,page,favorites,tagFilter]);
   // Keep the last rendered cards visible while fetching updated data.
   const loading = catalogState.key === null;
   const catalog = catalogState.data;
-  const [stats, setStats] = useState(null);
+  const [stats, setStats] = useState(() => getPageCache(cacheUser, 'requests:stats:'+JSON.stringify([workspaceId,projectId])) ?? null);
+  const [statsKey, setStatsKey] = useState(() => JSON.stringify([workspaceId,projectId]));
   const [selected, setSelected] = useState([]);
   const [tagTarget, setTagTarget] = useState(null);
   const [tagDraft, setTagDraft] = useState('');
@@ -93,10 +101,10 @@ export default function Requests({ initialWorkspaceId = '', initialProjectId = '
 
   useEffect(() => {
     let active = true;
-    workspaceApi.list().then((data) => { if(active) setWorkspaces(data); })
+    workspaceApi.list().then((data) => { if(active) {setWorkspaces(data); putPageCache(cacheUser, 'workspaces:list', data);} })
       .catch((e) => { if(active) setError(e?.message ?? 'Không tải được Workspaces.'); });
     return () => {active = false;};
-  },[workspaceApi]);
+  },[workspaceApi,cacheUser]);
   useEffect(() => {
     let active = true;
     if(workspaceId) projectApi.list(workspaceId).then((data)=>{if(active) setProjectData({ workspaceId, items: data });})
@@ -106,16 +114,19 @@ export default function Requests({ initialWorkspaceId = '', initialProjectId = '
   useEffect(() => {
     let active = true;
     api.catalog({search:query,workspaceId,projectId,method,sort,page,favorites,tag:tagFilter})
-      .then((data)=>{if(active){setCatalogState({ key: catalogKey, data });setSelected((old)=>old.filter((id)=>data.items.some((item)=>item.id===id)));setError('');}})
+      .then((data)=>{if(active){const next = {key:catalogKey,data}; setCatalogState(next); putPageCache(cacheUser, 'requests:catalog:'+catalogKey, next); setSelected((old)=>old.filter((id)=>data.items.some((item)=>item.id===id)));setError('');}})
       .catch((e)=>{if(active){setCatalogState((previous)=>previous.key===null?{key:catalogKey,data:{items:[],hasMore:false}}:previous);setError(e?.message ?? 'Không tải được thư viện API.');}});
     return ()=>{active=false;};
-  },[api,catalogKey,query,workspaceId,projectId,method,sort,page,favorites,tagFilter,reload]);
+  },[api,catalogKey,query,workspaceId,projectId,method,sort,page,favorites,tagFilter,reload,cacheUser]);
   useEffect(()=>{
     let active=true;
-    api.stats({workspaceId,projectId}).then((data)=>{if(active) setStats(data);})
+    const key=JSON.stringify([workspaceId,projectId]);
+    setStatsKey(key);
+    setStats(getPageCache(cacheUser,'requests:stats:'+key) ?? null);
+    api.stats({workspaceId,projectId}).then((data)=>{if(active) {setStats(data);putPageCache(cacheUser, 'requests:stats:'+JSON.stringify([workspaceId,projectId]), data);}})
       .catch(()=>{if(active) setStats(null);});
     return ()=>{active=false;};
-  },[api,workspaceId,projectId,reload]);
+  },[api,workspaceId,projectId,reload,cacheUser]);
 
   // Only duplicate changes the result count. Organization edits update the current cards
   // in place instead of remounting the entire catalog after every click.
@@ -208,7 +219,7 @@ export default function Requests({ initialWorkspaceId = '', initialProjectId = '
         <div className="pointer-events-none absolute -right-14 -top-24 size-72 rounded-full bg-fuchsia-500/15 blur-3xl"/>
         <div className="relative flex items-center gap-3"><span className="rounded-xl bg-brand/20 p-3 text-brand"><Code2 size={24}/></span><div><h2 className="text-xl font-semibold text-ink">API Library</h2></div></div>
       </section>
-      {stats && <section aria-label="Tổng quan API theo phạm vi" className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      {stats && statsKey === JSON.stringify([workspaceId,projectId]) && <section aria-label="Tổng quan API theo phạm vi" className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         {[['Projects',stats.projects],['API Requests',stats.requests],['Yêu thích',stats.favorites],['Monitors',stats.monitors],['Sự cố mở',stats.openIncidents]].map(([label,value])=><div key={label} className="rounded-xl border border-line bg-panel/70 p-4"><p className="text-xs text-muted">{label}</p><p className="mt-2 text-2xl font-bold tabular-nums text-ink">{value}</p></div>)}
       </section>}
       <section className="rounded-2xl border border-line bg-panel/70 p-4 sm:p-5" aria-label="Bộ lọc API">

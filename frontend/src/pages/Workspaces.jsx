@@ -1,3 +1,5 @@
+// API_MONITOR_V41B_UX_FULL_AUDIT_V2
+// API_MONITOR_UI_NAV_SMOOTH_V1
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { FolderKanban, Plus, Pencil, Trash2, X, ArrowRight, Layers3, Check, Search } from "lucide-react";
@@ -5,6 +7,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { createWorkspaceProjectApi } from "../services/workspaceProjectApi";
 import PageHeader from "../components/layout/PageHeader";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
+import { getPageCache, putPageCache } from "../lib/pageCache";
 
 const MAX_WORKSPACES = 20;
 const inputClass = "w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink outline-none placeholder:text-muted focus:border-brand disabled:opacity-50";
@@ -12,16 +15,17 @@ const buttonClass = "inline-flex items-center justify-center gap-2 rounded-lg bo
 const primaryButtonClass = "inline-flex items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50";
 
 export default function Workspaces() {
-  const { apiFetch } = useAuth();
+  const { apiFetch, user } = useAuth();
+  const cacheUser = user?.id ?? user?.email;
   const { workspaceApi } = useMemo(() => createWorkspaceProjectApi(apiFetch), [apiFetch]);
-  const [workspaces, setWorkspaces] = useState([]);
-  const [selectedId, setSelectedId] = useState("");
+  const [workspaces, setWorkspaces] = useState(() => getPageCache(cacheUser, "workspaces:list") ?? []);
+  const [selectedId, setSelectedId] = useState(() => getPageCache(cacheUser,'workspaces:list')?.[0]?.id ?? '');
   const [name, setName] = useState("");
   const [editing, setEditing] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("newest");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !getPageCache(cacheUser, "workspaces:list"));
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const requestRef = useRef(0);
@@ -48,6 +52,7 @@ export default function Workspaces() {
       .then((items) => {
         if (!active || requestId !== requestRef.current) return;
         setWorkspaces(items);
+        putPageCache(cacheUser, "workspaces:list", items);
         setSelectedId((current) => items.some((item) => item.id === current) ? current : (items[0]?.id ?? ""));
       })
       .catch((err) => {
@@ -57,12 +62,12 @@ export default function Workspaces() {
         if (active && requestId === requestRef.current) setLoading(false);
       });
     return () => { active = false; };
-  }, [workspaceApi, reload]);
+  }, [workspaceApi, reload, cacheUser]);
 
   function refresh() {
     if (busyRef.current || loading) return;
     clearMessages();
-    setLoading(true);
+    if (!workspaces.length) setLoading(true);
     setReload((value) => value + 1);
   }
 
@@ -110,12 +115,12 @@ export default function Workspaces() {
       if (editing) {
         const updated = await workspaceApi.update(workspaceId, trimmed);
         ++requestRef.current;
-        setWorkspaces((previous) => previous.map((item) => item.id === workspaceId ? { ...item, ...updated } : item));
+        setWorkspaces((previous) => { const next = previous.map((item) => item.id === workspaceId ? { ...item, ...updated } : item); putPageCache(cacheUser, "workspaces:list", next); return next; });
         setNotice("Đã cập nhật Workspace.");
       } else {
         const created = await workspaceApi.create(trimmed);
         ++requestRef.current;
-        setWorkspaces((previous) => [created, ...previous.filter((item) => item.id !== created.id)]);
+        setWorkspaces((previous) => { const next = [created, ...previous.filter((item) => item.id !== created.id)]; putPageCache(cacheUser, "workspaces:list", next); return next; });
         setSelectedId(created.id);
         setNotice("Đã tạo Workspace.");
       }
@@ -141,6 +146,7 @@ export default function Workspaces() {
       ++requestRef.current;
       const remaining = workspaces.filter((item) => item.id !== target.id);
       setWorkspaces(remaining);
+      putPageCache(cacheUser, "workspaces:list", remaining);
       if (selectedId === target.id) setSelectedId(remaining[0]?.id ?? "");
       setDeleteTarget(null);
       cancelEdit();

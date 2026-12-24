@@ -1,7 +1,11 @@
+// API_MONITOR_V45_SCENARIOS_REGRESSION
+// API_MONITOR_V41C_WORKFLOW_RUNNER
 import { prisma } from '../lib/prisma.js';
 import { decryptVariable } from '../services/environmentCrypto.js';
 import { executeSavedRequest } from '../services/execution.service.js';
 import { safeAssertionResults } from '../services/testingRules.js';
+import { normalizeWorkflowPolicy, shouldStopOnStepFailure } from '../services/workflowPolicy.js';
+import { executeWorkflowStep, publicWorkflowError } from '../services/workflowEngine.js';
 
 let timer = null;
 let ticking = false;
@@ -15,8 +19,8 @@ export async function recoverInterruptedTestRuns() {
   const stale = await prisma.testRun.findMany({ where: { status: 'RUNNING' }, select: { id: true } });
   for (const row of stale) {
     await prisma.testRunStep.updateMany({ where: { runId: row.id, status: 'RUNNING' }, data: { status: 'FAILED', errorCode: 'WORKER_INTERRUPTED', finishedAt: new Date() } });
-    await prisma.testRunStep.updateMany({ where: { runId: row.id, status: 'PENDING' }, data: { status: 'SKIPPED', finishedAt: new Date() } });
-    await prisma.testRun.updateMany({ where: { id: row.id, status: 'RUNNING' }, data: { status: 'FAILED', activeRunUserId: null, finishedAt: new Date() } });
+    await prisma.testRunStep.updateMany({ where: { runId: row.id, status: 'PENDING' }, data: { status: 'SKIPPED', skipReason: 'AFTER_FAILURE', finishedAt: new Date() } });
+    await prisma.testRun.updateMany({ where: { id: row.id, status: 'RUNNING' }, data: { status: 'FAILED', activeRunUserId: null, iterationDataCiphertext: null, finishedAt: new Date() } });
   }
 }
 async function processRun(id) {
@@ -26,64 +30,131 @@ async function processRun(id) {
   if (!run) return;
   let failed = false;
   let canceled = false;
-  // Only in-memory variables for the duration of this run.
+  let stopNow = false;
+  // Decrypted environment values and extracted response fields live only for this run.
   const runtimeValues = Object.create(null);
+  const isCancelled = async () => {
+    if (stopping) return true;
+    const row = await prisma.testRun.findUnique({ where: { id }, select: { cancelRequested: true, status: true } });
+    return !row || row.cancelRequested || row.status !== 'RUNNING';
+  };
   if (run.environmentId) {
     try {
       const env = await prisma.apiEnvironment.findFirst({
         where: { id: run.environmentId, userId: run.userId },
         select: { variables: { select: { name: true, encryptedValue: true } } },
       });
-      if (!env) throw new Error('ENVIRONMENT_UNAVAILABLE');
+      if (!env) throw Error('ENVIRONMENT_UNAVAILABLE');
       for (const variable of env.variables) runtimeValues[variable.name] = decryptVariable(variable.encryptedValue);
     } catch {
       const first = await prisma.testRunStep.findFirst({ where: { runId: id, status: 'PENDING' }, orderBy: { position: 'asc' }, select: { id: true } });
       if (first) await prisma.testRunStep.update({ where: { id: first.id }, data: { status: 'FAILED', errorCode: 'ENVIRONMENT_UNAVAILABLE', finishedAt: new Date() } });
-      await prisma.testRunStep.updateMany({ where: { runId: id, status: 'PENDING' }, data: { status: 'SKIPPED', finishedAt: new Date() } });
-      await prisma.testRun.updateMany({ where: { id, status: 'RUNNING' }, data: { status: 'FAILED', activeRunUserId: null, finishedAt: new Date() } });
+      await prisma.testRunStep.updateMany({ where: { runId: id, status: 'PENDING' }, data: { status: 'SKIPPED', skipReason: 'AFTER_FAILURE', finishedAt: new Date() } });
+      await prisma.testRun.updateMany({ where: { id, status: 'RUNNING' }, data: { status: 'FAILED', activeRunUserId: null, iterationDataCiphertext: null, finishedAt: new Date() } });
+      return;
+    }
+  }
+  // Scenario iteration inputs are decrypted only inside the existing Runner.
+  // They override Environment values; extracted response values override them per step.
+  if (run.iterationDataCiphertext) {
+    try {
+      const row = JSON.parse(decryptVariable(run.iterationDataCiphertext));
+      if (!row || typeof row !== 'object' || Array.isArray(row)) throw Error('DATASET_INVALID');
+      for (const [k,v] of Object.entries(row)) {
+        if (!/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(k) || ['__proto__','prototype','constructor'].includes(k) || typeof v !== 'string') throw Error('DATASET_INVALID');
+        runtimeValues[k]=v;
+      }
+    } catch {
+      const first=await prisma.testRunStep.findFirst({where:{runId:id,status:'PENDING'},orderBy:{position:'asc'},select:{id:true}});
+      if(first)await prisma.testRunStep.update({where:{id:first.id},data:{status:'FAILED',errorCode:'SCENARIO_DATASET_UNAVAILABLE',finishedAt:new Date()}});
+      await prisma.testRunStep.updateMany({where:{runId:id,status:'PENDING'},data:{status:'SKIPPED',finishedAt:new Date()}});
+      await prisma.testRun.updateMany({where:{id,status:'RUNNING'},data:{status:'FAILED',activeRunUserId:null,iterationDataCiphertext:null,finishedAt:new Date()}});
       return;
     }
   }
   try {
     for (const step of run.steps) {
-      const current = await prisma.testRun.findUnique({ where: { id }, select: { cancelRequested: true } });
-      if (stopping) { failed = true; break; }
-      if (!current || current.cancelRequested) { canceled = true; break; }
-      if (failed && run.stopOnFailure) break;
+      if (await isCancelled()) { if (stopping) failed = true; else canceled = true; break; }
+      if (stopNow) break;
+      const policy = normalizeWorkflowPolicy(step.workflowPolicy);
       const claimedStep = await prisma.testRunStep.updateMany({ where: { id: step.id, status: 'PENDING' }, data: { status: 'RUNNING', startedAt: new Date() } });
       if (!claimedStep.count) continue;
-      let result;
       try {
-        const request = await prisma.apiRequest.findFirst({ where: { id: step.requestId, project: { is: { workspace: { is: { ownerId: run.userId } } } } }, select: { id: true, projectId: true, updatedAt: true, method: true, project: { select: { workspaceId: true } } } });
-        if (!request) throw Object.assign(new Error('Request unavailable'), { code: 'REQUEST_NOT_FOUND' });
-        // Do not silently execute a different revision of a saved request.
-        // v4.1 will introduce explicit immutable workflow definitions.
-        if (request.updatedAt.getTime() !== step.requestUpdatedAt.getTime() || request.method !== step.method)
-          throw Object.assign(new Error('Request changed after queueing'), { code: 'REQUEST_CHANGED' });
-        result = await executeSavedRequest(run.userId, request.project.workspaceId, request.projectId, request.id, {
+        const outcome = await executeWorkflowStep({
+          policy,
+          method: step.method,
           values: runtimeValues,
-          extractRules: Array.isArray(step.extractRules) ? step.extractRules : [],
-          urlTemplate: step.urlTemplate,
+          isCancelled,
+          execute: async () => {
+            const request = await prisma.apiRequest.findFirst({
+              where: { id: step.requestId, project: { is: { workspace: { is: { ownerId: run.userId } } } } },
+              select: { id: true, projectId: true, updatedAt: true, method: true, project: { select: { workspaceId: true } } },
+            });
+            if (!request) throw Object.assign(Error('Request unavailable'), { code: 'REQUEST_NOT_FOUND' });
+            // Preserve v4.1-B immutable request revision guarantee for each retry attempt.
+            if (request.updatedAt.getTime() !== step.requestUpdatedAt.getTime() || request.method !== step.method)
+              throw Object.assign(Error('Request changed after queueing'), { code: 'REQUEST_CHANGED' });
+            return executeSavedRequest(run.userId, request.project.workspaceId, request.projectId, request.id, {
+              values: runtimeValues,
+              extractRules: Array.isArray(step.extractRules) ? step.extractRules : [],
+              urlTemplate: step.urlTemplate,
+            });
+          },
+          onAttempt: async entries => {
+            await prisma.testRunStep.update({ where: { id: step.id }, data: { attempts: entries.length, retryLog: entries } });
+          },
         });
-        if (result.isSuccess) Object.assign(runtimeValues, result.workflowValues ?? {});
-        failed = !result.isSuccess;
-        await prisma.testRunStep.update({ where: { id: step.id }, data: { status: result.isSuccess ? 'PASSED' : 'FAILED', httpStatus: result.statusCode, responseTimeMs: result.responseTimeMs, executionId: result.executionId, errorCode: result.errorMessage?.slice(0, 80) ?? null, assertions: safeAssertionResults(result.assertionResults), finishedAt: new Date() } });
-      } catch (err) {
+        if (outcome.kind === 'SKIPPED') {
+          await prisma.testRunStep.update({ where: { id: step.id }, data: { status: 'SKIPPED', skipReason: 'CONDITION_FALSE', finishedAt: new Date() } });
+          continue;
+        }
+        if (outcome.kind === 'BLOCKED') {
+          failed = true;
+          stopNow = true;
+          await prisma.testRunStep.update({ where: { id: step.id }, data: { status: 'FAILED', errorCode: 'CONDITION_NOT_MET', finishedAt: new Date() } });
+          continue;
+        }
+        if (outcome.passed) Object.assign(runtimeValues, outcome.result?.workflowValues ?? {});
+        else {
+          failed = true;
+          stopNow = shouldStopOnStepFailure(run.stopOnFailure, policy);
+        }
+        await prisma.testRunStep.update({ where: { id: step.id }, data: {
+          status: outcome.passed ? 'PASSED' : 'FAILED',
+          httpStatus: outcome.result?.statusCode ?? null,
+          responseTimeMs: outcome.result?.responseTimeMs ?? null,
+          executionId: outcome.result?.executionId ?? null,
+          errorCode: outcome.errorCode,
+          assertions: safeAssertionResults(outcome.result?.assertionResults),
+          attempts: outcome.attempts.length,
+          retryLog: outcome.attempts,
+          finishedAt: new Date(),
+        } });
+      } catch (error) {
+        if (error?.code === 'WORKFLOW_CANCELLED') { if (stopping) failed = true; else canceled = true; break; }
         failed = true;
-        const allowed = new Set(['REQUEST_NOT_FOUND', 'UNSAFE_TARGET', 'EXECUTION_BUSY', 'RATE_LIMITED', 'INVALID_REQUEST_CONFIG', 'REQUEST_CHANGED', 'VARIABLE_MISSING', 'VARIABLE_UNRESOLVED']);
-        await prisma.testRunStep.update({ where: { id: step.id }, data: { status: 'FAILED', errorCode: allowed.has(err?.code) ? err.code : 'EXECUTION_FAILED', finishedAt: new Date() } });
+        stopNow = shouldStopOnStepFailure(run.stopOnFailure, policy);
+        await prisma.testRunStep.update({ where: { id: step.id }, data: { status: 'FAILED', errorCode: publicWorkflowError(error?.code), finishedAt: new Date() } });
       }
     }
-  } catch (err) {
+  } catch (error) {
     failed = true;
-    console.error('[TEST RUN]', id, err?.code ?? 'UNEXPECTED');
+    console.error('[TEST RUN]', id, publicWorkflowError(error?.code));
   } finally {
-    await prisma.testRunStep.updateMany({ where: { runId: id, status: 'PENDING' }, data: { status: canceled ? 'CANCELLED' : 'SKIPPED', finishedAt: new Date() } });
-    await prisma.testRunStep.updateMany({ where: { runId: id, status: 'RUNNING' }, data: { status: 'FAILED', errorCode: 'WORKER_INTERRUPTED', finishedAt: new Date() } });
+    await prisma.testRunStep.updateMany({ where: { runId: id, status: 'PENDING' }, data: {
+      status: canceled ? 'CANCELLED' : 'SKIPPED',
+      skipReason: canceled ? 'CANCELLED' : 'AFTER_FAILURE',
+      finishedAt: new Date(),
+    } });
+    await prisma.testRunStep.updateMany({ where: { runId: id, status: 'RUNNING' }, data: {
+      status: canceled ? 'CANCELLED' : 'FAILED',
+      errorCode: canceled ? null : 'WORKER_INTERRUPTED',
+      finishedAt: new Date(),
+    } });
     const final = await prisma.testRunStep.findMany({ where: { runId: id }, select: { status: true } });
     const latest = await prisma.testRun.findUnique({ where: { id }, select: { cancelRequested: true } });
-    const status = canceled || latest?.cancelRequested ? 'CANCELLED' : failed || final.some(x => x.status === 'FAILED') ? 'FAILED' : 'PASSED';
-    await prisma.testRun.updateMany({ where: { id, status: 'RUNNING' }, data: { status, activeRunUserId: null, finishedAt: new Date() } });
+    const status = canceled || latest?.cancelRequested ? 'CANCELLED' : failed || final.some(s => s.status === 'FAILED') ? 'FAILED' : 'PASSED';
+    await prisma.testRun.updateMany({ where: { id, status: 'RUNNING' }, data: { status, activeRunUserId: null, iterationDataCiphertext: null, finishedAt: new Date() } });
   }
 }
 export async function testingTick() {
@@ -97,7 +168,11 @@ export async function testingTick() {
       active.add(task);
     }
   } catch (error) { console.error('[TEST WORKER]', error?.code ?? 'UNEXPECTED'); }
-  finally { ticking = false; }
+  finally {
+    try { const {processScenarioQueue}=await import('../services/scenarios.service.js'); await processScenarioQueue(); }
+    catch(e){console.error('[SCENARIO WORKER]', e?.code??'UNEXPECTED');}
+    ticking = false;
+  }
 }
 export function enqueueTestRun(_id) { void testingTick(); }
 export async function startTestingWorker() {

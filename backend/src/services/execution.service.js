@@ -1,8 +1,13 @@
+// API_MONITOR_V44_CONTRACT_TESTING
+// API_MONITOR_V42_MOCK
 import { prisma } from '../lib/prisma.js';
 import { resolveRequest, extractJson } from './workflowVariables.js';
 import { decryptRequestForExecution } from '../lib/secretsVault.js';
 import { HttpError } from '../utils/HttpError.js';
 import { safeHttpRequest } from '../lib/safeHttpClient.js';
+import {validateOneResponse,saveValidation} from './contract.service.js';
+import { parseMockUrl } from '../lib/mockEngine.js';
+import { dispatchMockRequest } from './mockServers.service.js';
 import { validateTargetUrl, UnsafeTargetError } from '../lib/ssrfGuard.js';
 import { sanitizeResponse } from '../lib/responseSanitizer.js';
 import { evaluateAssertions } from './assertion.service.js';
@@ -21,6 +26,7 @@ function errorCode(error) {
   if (code === 'RESPONSE_TOO_LARGE') return 'RESPONSE_TOO_LARGE';
   if (code === 'DNS_ERROR' || code === 'ENOTFOUND' || code === 'EAI_AGAIN') return 'DNS_ERROR';
   if (code === 'INVALID_REQUEST_CONFIG') return 'INVALID_REQUEST_CONFIG';
+  if (code === 'MOCK_STATE_CONFLICT') return 'MOCK_STATE_CONFLICT';
   if (typeof code === 'string' && code.startsWith('EXTRACTION_')) return code;
   if (['ECONNRESET','ECONNREFUSED','EHOSTUNREACH','ENETUNREACH','ERR_TLS_CERT_ALTNAME_INVALID','UNABLE_TO_VERIFY_LEAF_SIGNATURE','CERT_HAS_EXPIRED'].includes(code)) return 'NETWORK_ERROR';
   return 'NETWORK_ERROR';
@@ -41,7 +47,8 @@ export async function executeSavedRequest(userId, workspaceId, projectId, reques
 
     // Unsafe targets are rejected BEFORE any network attempt or history record.
     // No invalid network address can be used to probe the server's internal network.
-    try { validateTargetUrl(target.url); }
+    const virtualMock = parseMockUrl(target.url);
+    try { if (!virtualMock) validateTargetUrl(target.url); }
     catch (error) {
       if (error instanceof UnsafeTargetError) throw new HttpError(422, 'UNSAFE_TARGET', error.message);
       throw error;
@@ -55,10 +62,11 @@ export async function executeSavedRequest(userId, workspaceId, projectId, reques
     let isSuccess = false;
     let errorMessage = null;
     let workflowValues = {};
+    let contractValidation = null;
     const startedAt = performance.now();
 
     try {
-      const result = await safeHttpRequest(target);
+      const result = virtualMock ? await dispatchMockRequest(userId, target) : await safeHttpRequest(target);
       statusCode = result.statusCode;
       responseTimeMs = result.responseTimeMs;
       const sanitized = sanitizeResponse(result.responseHeaders, result.responseBody);
@@ -70,6 +78,13 @@ export async function executeSavedRequest(userId, workspaceId, projectId, reques
       const evaluated = evaluateAssertions(saved.assertions, result);
       assertionResults = evaluated.items;
       isSuccess = evaluated.isSuccess;
+      // v4.4 validates only in memory while response is available; never persists raw bodies.
+      try {
+        contractValidation = await validateOneResponse(userId,saved.id,{url:target.url,method:saved.method,statusCode, responseHeaders:result.responseHeaders, responseBody:result.responseBody});
+        if(contractValidation&&!contractValidation.passed){isSuccess=false;errorMessage='CONTRACT_VIOLATION';}
+      } catch(contractError) {
+        isSuccess=false;errorMessage='CONTRACT_VALIDATION_ERROR';
+      }
     } catch (error) {
       if (error instanceof UnsafeTargetError) {
         throw new HttpError(422, 'UNSAFE_TARGET', error.message);
@@ -92,11 +107,13 @@ export async function executeSavedRequest(userId, workspaceId, projectId, reques
       select: { id: true, executedAt: true },
     });
 
+    // This log is sanitized: paths and reason codes only, not response values.
+    if(contractValidation){try{await saveValidation(userId,saved.id,execution.id,statusCode,contractValidation);}catch(e){console.error('[CONTRACT LOG]',e?.code||'FAILED');}}
     return {
       executionId: execution.id,
       executedAt: execution.executedAt,
       statusCode, responseTimeMs, isSuccess, responseBody, responseHeaders,
-      assertionResults, errorMessage,
+      assertionResults, errorMessage, contractValidation: contractValidation ? {passed:contractValidation.passed,issueCount:contractValidation.issues.length,issues:contractValidation.issues} : null,
       ...(workflow ? { workflowValues } : {}),
     };
   });

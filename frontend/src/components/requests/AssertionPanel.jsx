@@ -1,3 +1,4 @@
+// API_MONITOR_V43_AI_WORKSPACE_ASSISTANT
 import { useCallback, useEffect, useState } from "react";
 import { Pencil, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import ActionDialog from "../ui/ActionDialog";
@@ -78,6 +79,7 @@ export default function AssertionPanel({ api, workspaceId, projectId, requestId,
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [revision, setRevision] = useState(0);
   const refresh = useCallback(() => setRevision((n) => n + 1), []);
+  useEffect(() => { const handler = (e) => { if(e.detail?.mode==='assertions') refresh(); }; window.addEventListener('api-monitor:ai-updated',handler); return () => window.removeEventListener('api-monitor:ai-updated',handler); }, [refresh]);
 
   useEffect(() => {
     let live = true;

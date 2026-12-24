@@ -1,8 +1,10 @@
+// API_MONITOR_V41B_UX_FULL_AUDIT_V2
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { ArrowLeft } from 'lucide-react';
 import PageHeader from '../components/layout/PageHeader';
 import { useAuth } from '../contexts/AuthContext';
+import { getPageCache, putPageCache, dropPageCache } from '../lib/pageCache';
 import { createIncidentApi } from '../services/incidentApi';
 import IncidentStatusBadge from '../components/notifications/IncidentStatusBadge';
 import IncidentAiPanel from '../components/ai/IncidentAiPanel';
@@ -30,10 +32,11 @@ function durationText(startedAt, endedAt, now) {
 
 export default function IncidentDetail() {
   const { incidentId } = useParams();
-  const { apiFetch } = useAuth();
+  const { apiFetch, user } = useAuth();
+  const cacheUser = user?.id ?? user?.email;
   const api = useMemo(() => createIncidentApi(apiFetch), [apiFetch]);
-  const [item, setItem] = useState(null);
-  const [loaded, setLoaded] = useState(false);
+  const [item, setItem] = useState(()=>getPageCache(cacheUser,'incident:detail:'+incidentId));
+  const [loaded, setLoaded] = useState(()=>Boolean(getPageCache(cacheUser,'incident:detail:'+incidentId)));
   const [error, setError] = useState('');
   const [now, setNow] = useState(() => Date.now());
 
@@ -46,6 +49,7 @@ export default function IncidentDetail() {
       try {
         const next = await api.get(incidentId);
         if (!active) return;
+        putPageCache(cacheUser,'incident:detail:'+incidentId,next);
         setItem((old) => JSON.stringify(old) === JSON.stringify(next) ? old : next);
         setError('');
       } catch (e) {
@@ -64,7 +68,7 @@ export default function IncidentDetail() {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [api, incidentId]);
+  }, [api, incidentId,cacheUser]);
 
   useEffect(() => {
     const timer = setInterval(() => {

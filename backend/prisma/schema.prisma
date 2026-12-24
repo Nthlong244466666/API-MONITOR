@@ -1,3 +1,7 @@
+// API_MONITOR_V45_SCENARIOS_REGRESSION
+// API_MONITOR_V44_CONTRACT_TESTING
+// API_MONITOR_V42_MOCK
+// API_MONITOR_V41C_WORKFLOW_RUNNER
 // This is your Prisma schema file,
 // learn more about it in the docs: https://pris.ly/d/prisma-schema
 
@@ -71,6 +75,9 @@ model User {
   environments ApiEnvironment[]
   testCollections TestCollection[]
   testRuns TestRun[]
+  contracts ApiContract[]
+  contractChecks ApiContractCheck[]
+  mockServers MockServer[]
   id           String   @id @default(uuid()) @db.Uuid
   name         String   @db.VarChar(100)
   email        String   @unique @db.VarChar(255)
@@ -82,6 +89,8 @@ model User {
   sessions      AuthSession[]
 
   @@map("users")
+  testScenarios TestScenario[]
+  testScenarioRuns TestScenarioRun[]
 }
 
 // =============================================
@@ -116,9 +125,11 @@ model Project {
 
   workspace   Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   apiRequests ApiRequest[]
+  contracts ApiContract[]
 
   @@index([workspaceId])
   @@map("projects")
+  testScenarios TestScenario[]
 }
 
 // =============================================
@@ -141,6 +152,8 @@ model ApiRequest {
   project    Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
   assertions RequestAssertion[]
   executions RequestExecution[]
+  contractBinding ApiContractBinding?
+  contractChecks ApiContractCheck[]
   monitors   Monitor[]
 
   @@index([projectId])
@@ -185,6 +198,7 @@ model RequestExecution {
   executedAt       DateTime @default(now()) @map("executed_at") @db.Timestamptz(3)
 
   request ApiRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  contractChecks ApiContractCheck[]
 
   @@index([requestId, executedAt])
   @@map("request_executions")
@@ -388,9 +402,11 @@ model TestCollection {
   runs TestRun[]
   @@index([userId, updatedAt])
   @@map("test_collections")
+  scenario TestScenario?
 }
 
 model TestCollectionStep {
+  workflowPolicy Json? @map("workflow_policy")
   urlTemplate String? @map("url_template") @db.VarChar(2048)
   extractRules Json @default("[]") @map("extract_rules")
   id String @id @default(uuid()) @db.Uuid
@@ -421,9 +437,15 @@ model TestRun {
   @@index([userId, status])
   @@index([collectionId, createdAt])
   @@map("test_runs")
+  scenarioIteration TestScenarioIteration?
+  iterationDataCiphertext String? @map("iteration_data_ciphertext")
 }
 
 model TestRunStep {
+  workflowPolicy Json? @map("workflow_policy")
+  attempts Int @default(0)
+  retryLog Json @default("[]") @map("retry_log")
+  skipReason String? @map("skip_reason") @db.VarChar(40)
   urlTemplate String? @map("url_template") @db.VarChar(2048)
   extractRules Json @default("[]") @map("extract_rules")
   id String @id @default(uuid()) @db.Uuid
@@ -472,4 +494,169 @@ model ApiEnvironmentVariable {
   @@unique([environmentId, name])
   @@index([environmentId])
   @@map("api_environment_variables")
+}
+
+// API_MONITOR_V42_MOCK
+
+// API Monitor v4.2 - virtual, private Mock Servers. No real HTTP listener is opened.
+model MockServer {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  name          String   @db.VarChar(100)
+  description   String   @default("") @db.VarChar(500)
+  isEnabled     Boolean  @default(true) @map("is_enabled")
+  scenarioState String   @default("START") @map("scenario_state") @db.VarChar(40)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoints     MockEndpoint[]
+  logs          MockRequestLog[]
+  @@index([userId, updatedAt])
+  @@map("mock_servers")
+}
+
+model MockEndpoint {
+  id              String   @id @default(uuid()) @db.Uuid
+  serverId        String   @map("server_id") @db.Uuid
+  name            String   @db.VarChar(100)
+  method          HttpMethod
+  pathPattern     String   @map("path_pattern") @db.VarChar(160)
+  priority        Int      @default(0)
+  matchRules      Json     @default("[]") @map("match_rules")
+  requireState    String?  @map("require_state") @db.VarChar(40)
+  setState        String?  @map("set_state") @db.VarChar(40)
+  statusCode      Int      @default(200) @map("status_code")
+  responseHeaders Json     @default("{}") @map("response_headers")
+  responseBody    Json     @default("{}") @map("response_body")
+  delayMs         Int      @default(0) @map("delay_ms")
+  fault           String?  @db.VarChar(20)
+  isEnabled       Boolean  @default(true) @map("is_enabled")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  server          MockServer @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  @@index([serverId, priority])
+  @@map("mock_endpoints")
+}
+
+model MockRequestLog {
+  id             String   @id @default(uuid()) @db.Uuid
+  serverId       String   @map("server_id") @db.Uuid
+  method         HttpMethod
+  routeLabel     String   @map("route_label") @db.VarChar(160)
+  matched        Boolean
+  httpStatus     Int?     @map("http_status")
+  responseTimeMs Int?     @map("response_time_ms")
+  errorCode      String?  @map("error_code") @db.VarChar(60)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  server         MockServer @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  @@index([serverId, createdAt])
+  @@map("mock_request_logs")
+}
+
+// API_MONITOR_V44_CONTRACT_TESTING
+// v4.4: standalone contract storage. Raw response bodies never persisted.
+model ApiContract {
+ id String @id @default(uuid()) @db.Uuid
+ userId String @map("user_id") @db.Uuid
+ projectId String @map("project_id") @db.Uuid
+ name String @db.VarChar(120)
+ version String @db.VarChar(40)
+ definition Json
+ createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+ updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+ user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+ project Project @relation(fields:[projectId],references:[id],onDelete:Cascade)
+ bindings ApiContractBinding[]
+ checks ApiContractCheck[]
+ @@index([userId,projectId])
+ @@map("api_contracts")
+}
+model ApiContractBinding {
+ id String @id @default(uuid()) @db.Uuid
+ contractId String @map("contract_id") @db.Uuid
+ requestId String @unique @map("request_id") @db.Uuid
+ isEnabled Boolean @default(true) @map("is_enabled")
+ createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+ contract ApiContract @relation(fields:[contractId],references:[id],onDelete:Cascade)
+ request ApiRequest @relation(fields:[requestId],references:[id],onDelete:Cascade)
+ @@index([contractId])
+ @@map("api_contract_bindings")
+}
+model ApiContractCheck {
+ id String @id @default(uuid()) @db.Uuid
+ userId String @map("user_id") @db.Uuid
+ contractId String @map("contract_id") @db.Uuid
+ requestId String @map("request_id") @db.Uuid
+ executionId String? @map("execution_id") @db.Uuid
+ passed Boolean
+ httpStatus Int? @map("http_status")
+ issueCount Int @map("issue_count")
+ issues Json
+ createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+ contract ApiContract @relation(fields:[contractId],references:[id],onDelete:Cascade)
+ user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+ request ApiRequest @relation(fields:[requestId],references:[id],onDelete:Cascade)
+ execution RequestExecution? @relation(fields:[executionId],references:[id],onDelete:SetNull)
+ @@index([userId,createdAt])
+ @@index([requestId,createdAt])
+ @@map("api_contract_checks")
+}
+
+// API_MONITOR_V45_SCENARIOS_SCHEMA. No request/response payloads are stored in these tables.
+model TestScenario {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  projectId String @map("project_id") @db.Uuid
+  collectionId String @unique @map("collection_id") @db.Uuid
+  name String @db.VarChar(120)
+  description String @default("") @db.VarChar(500)
+  stepsMeta Json @map("steps_meta")
+  datasetCipher String @map("dataset_cipher")
+  rowCount Int @map("row_count")
+  baselineId String? @map("baseline_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  project Project @relation(fields:[projectId],references:[id],onDelete:Cascade)
+  collection TestCollection @relation(fields:[collectionId],references:[id],onDelete:Cascade)
+  runs TestScenarioRun[]
+  @@index([userId,projectId])
+  @@map("test_scenarios")
+}
+model TestScenarioRun {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  scenarioId String @map("scenario_id") @db.Uuid
+  environmentId String? @map("environment_id") @db.Uuid
+  status String @default("PENDING") @db.VarChar(16)
+  activeUserId String? @unique(map:"scenario_runs_one_active_per_user") @map("active_user_id") @db.Uuid
+  rowCount Int @map("row_count")
+  iterationCount Int @default(0) @map("iteration_count")
+  datasetCipher String? @map("dataset_cipher")
+  datasetSignature String @map("dataset_signature") @db.VarChar(64)
+  definitionSignature String @map("definition_signature") @db.VarChar(64)
+  snapshot Json?
+  cancelRequested Boolean @default(false) @map("cancel_requested")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  finishedAt DateTime? @map("finished_at") @db.Timestamptz(3)
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  scenario TestScenario @relation(fields:[scenarioId],references:[id],onDelete:Cascade)
+  iterations TestScenarioIteration[]
+  @@index([scenarioId,createdAt])
+  @@index([status,createdAt])
+  @@map("test_scenario_runs")
+}
+model TestScenarioIteration {
+  id String @id @default(uuid()) @db.Uuid
+  scenarioRunId String @map("scenario_run_id") @db.Uuid
+  rowIndex Int @map("row_index")
+  testRunId String? @unique @map("test_run_id") @db.Uuid
+  status String @default("PENDING") @db.VarChar(16)
+  errorCode String? @map("error_code") @db.VarChar(80)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  scenarioRun TestScenarioRun @relation(fields:[scenarioRunId],references:[id],onDelete:Cascade)
+  testRun TestRun? @relation(fields:[testRunId],references:[id],onDelete:SetNull)
+  @@unique([scenarioRunId,rowIndex])
+  @@map("test_scenario_iterations")
 }

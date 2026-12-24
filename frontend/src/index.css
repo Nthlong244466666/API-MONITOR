@@ -118,9 +118,22 @@ body {
 }
 
 /* Inputs and secondary buttons retain dark contrast, with visible focus. */
-.app-main :is(input, textarea, select):focus-visible {
-  outline: 2px solid rgba(173, 124, 255, .85);
-  outline-offset: 1px;
+/* API_MONITOR_V43_THIN_PURPLE_FOCUS_FIX: một viền brand tím mảnh, không có outline/ring phụ. */
+.app-main :is(input:not([type="checkbox"]):not([type="radio"]), textarea, select):focus,
+.app-main :is(input:not([type="checkbox"]):not([type="radio"]), textarea, select):focus-visible {
+  outline: none !important;
+  outline-offset: 0 !important;
+  border-color: var(--color-brand) !important;
+  box-shadow: none !important;
+}
+/* Ô tìm kiếm dùng focus-within trên khung: chỉ viền ngoài sáng tím 1px. */
+.app-main :is(label, div)[class*="focus-within:border-brand"]:focus-within {
+  border-color: var(--color-brand) !important;
+  box-shadow: none !important;
+}
+/* Input bên trong khung focus-within không có thêm viền chồng lên. */
+.app-main :is(label, div)[class*="focus-within:border-brand"]:focus-within :is(input,textarea,select):focus {
+  border-color: transparent !important;
 }
 
 .app-main :is(button, a):focus-visible {

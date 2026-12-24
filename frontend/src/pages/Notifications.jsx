@@ -1,3 +1,4 @@
+// API_MONITOR_UI_NAV_SMOOTH_V1
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { Bell, CheckCheck, CircleAlert, CircleCheck, X } from 'lucide-react';
@@ -6,6 +7,7 @@ import PushSettings from '../components/push/PushSettings';
 import { useAuth } from '../contexts/AuthContext';
 import { createNotificationApi } from '../services/notificationApi';
 import { incidentDetailPath } from '../services/incidentApi';
+import { getPageCache, putPageCache } from '../lib/pageCache';
 
 const control = 'inline-flex items-center justify-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink transition hover:bg-panel-hover disabled:cursor-not-allowed disabled:opacity-40';
 const stamp = (value) => value ? new Date(value).toLocaleString('vi-VN') : '—';
@@ -17,14 +19,15 @@ const notificationText = (item) => item.type === 'OPENED'
     : item.message || 'Thông báo từ hệ thống.';
 
 export default function Notifications() {
-  const { apiFetch } = useAuth();
+  const { apiFetch, user } = useAuth();
+  const cacheUser = user?.id ?? user?.email;
   const api = useMemo(() => createNotificationApi(apiFetch), [apiFetch]);
   const [filter, setFilter] = useState('ALL');
   const [pages, setPages] = useState(['']);
   const [revision, setRevision] = useState(0);
-  const [result, setResult] = useState({ items: [], hasMore: false, nextCursor: null });
-  const [unread, setUnread] = useState(null);
-  const [loaded, setLoaded] = useState(false);
+  const [result, setResult] = useState(() => getPageCache(cacheUser, 'notifications:default') ?? { items: [], hasMore: false, nextCursor: null });
+  const [unread, setUnread] = useState(() => getPageCache(cacheUser, 'notifications:unread') ?? null);
+  const [loaded, setLoaded] = useState(() => getPageCache(cacheUser, 'notifications:default') !== null);
   const [error, setError] = useState('');
   const [busyIds, setBusyIds] = useState([]);
   const [busyAll, setBusyAll] = useState(false);
@@ -40,8 +43,10 @@ export default function Notifications() {
       .then(([data, count]) => {
         if (!active || requestId !== requestSequence.current) return;
         const next = { items: data?.items ?? [], hasMore: Boolean(data?.hasMore), nextCursor: data?.nextCursor ?? null };
+        if (filter === 'ALL' && !cursor) putPageCache(cacheUser, 'notifications:default', next);
         setResult((prev) => JSON.stringify(prev) === JSON.stringify(next) ? prev : next);
         setUnread(Number(count?.count) || 0);
+        putPageCache(cacheUser, 'notifications:unread', Number(count?.count) || 0);
         setError('');
       })
       .catch((e) => {
@@ -49,7 +54,7 @@ export default function Notifications() {
       })
       .finally(() => { if (active) setLoaded(true); });
     return () => { active = false; };
-  }, [api, filter, cursor, revision]);
+  }, [api, filter, cursor, revision, cacheUser]);
 
   useEffect(() => {
     const tick = () => { if (!document.hidden) refresh(); };

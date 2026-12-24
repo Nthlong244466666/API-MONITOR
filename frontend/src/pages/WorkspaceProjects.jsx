@@ -1,7 +1,10 @@
+// API_MONITOR_V43_AI_UX_REFINEMENT_FOCUS_BUTTON
+// API_MONITOR_V41B_UX_FULL_AUDIT_V2
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { ArrowLeft, FolderKanban, Plus, Search, Layers3 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
+import { getPageCache, putPageCache, dropPageCache } from '../lib/pageCache';
 import { createWorkspaceProjectApi } from "../services/workspaceProjectApi";
 import PageHeader from "../components/layout/PageHeader";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
@@ -14,11 +17,13 @@ const primaryClass = "inline-flex items-center justify-center gap-2 rounded-lg b
 
 export default function WorkspaceProjects() {
   const { workspaceId } = useParams();
-  const { apiFetch } = useAuth();
+  const { apiFetch, user } = useAuth();
+  const cacheUser = user?.id ?? user?.email;
   const { workspaceApi, projectApi } = useMemo(() => createWorkspaceProjectApi(apiFetch), [apiFetch]);
-  const [workspace, setWorkspace] = useState(null);
-  const [projects, setProjects] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const initial = useMemo(() => getPageCache(cacheUser,'projects:'+workspaceId),[cacheUser,workspaceId]);
+  const [workspace, setWorkspace] = useState(() => initial?.workspace ?? null);
+  const [projects, setProjects] = useState(() => initial?.projects ?? []);
+  const [loading, setLoading] = useState(() => !initial);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const requestRef = useRef(0);
@@ -34,7 +39,7 @@ export default function WorkspaceProjects() {
   const [description, setDescription] = useState("");
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [dialogError, setDialogError] = useState(null);
-  const [loadedWorkspaceId, setLoadedWorkspaceId] = useState(null);
+  const [loadedWorkspaceId, setLoadedWorkspaceId] = useState(() => initial ? workspaceId : null);
 
   const isCurrent = loadedWorkspaceId === workspaceId;
   const visibleProjects = isCurrent ? projects : [];
@@ -52,10 +57,11 @@ export default function WorkspaceProjects() {
   useEffect(() => {
     let active = true;
     const requestId = ++requestRef.current;
-    setLoading(true);
-    setWorkspace(null);
-    setProjects([]);
-    setLoadedWorkspaceId(null);
+    const cached = getPageCache(cacheUser,'projects:'+workspaceId);
+    setLoading(!cached);
+    setWorkspace(cached?.workspace ?? null);
+    setProjects(cached?.projects ?? []);
+    setLoadedWorkspaceId(cached ? workspaceId : null);
     setError(null);
     if (lastWorkspaceRef.current !== workspaceId) {
       setNotice("");
@@ -83,6 +89,7 @@ export default function WorkspaceProjects() {
         setWorkspace(result.found);
         setProjects(result.data);
         setLoadedWorkspaceId(workspaceId);
+        putPageCache(cacheUser,'projects:'+workspaceId,{workspace:result.found,projects:result.data});
       })
       .catch((err) => {
         if (active && requestId === requestRef.current) setError(err);
@@ -91,7 +98,7 @@ export default function WorkspaceProjects() {
         if (active && requestId === requestRef.current) setLoading(false);
       });
     return () => { active = false; };
-  }, [workspaceApi, projectApi, workspaceId, reload, resetForm]);
+  }, [workspaceApi, projectApi, workspaceId, reload, resetForm,cacheUser]);
 
   function refresh() {
     if (busyRef.current || loading) return;
@@ -132,13 +139,11 @@ export default function WorkspaceProjects() {
       if (editingId) {
         const updated = await projectApi.update(actionWorkspaceId, editingId, data);
         ++requestRef.current;
-        setProjects((previous) => previous.map((item) => item.id === editingId ? updated : item));
-        setNotice("Đã cập nhật Project.");
+        setProjects((previous) => { const next=previous.map((item) => item.id === editingId ? updated : item); putPageCache(cacheUser,'projects:'+workspaceId,{workspace,projects:next}); return next; });
       } else {
         const created = await projectApi.create(actionWorkspaceId, data);
         ++requestRef.current;
-        setProjects((previous) => [created, ...previous.filter((item) => item.id !== created.id)]);
-        setNotice("Đã tạo Project.");
+        setProjects((previous) => { const next=[created,...previous.filter((item) => item.id !== created.id)]; putPageCache(cacheUser,'projects:'+workspaceId,{workspace,projects:next}); return next; });
       }
       resetForm();
       setReload((value) => value + 1);
@@ -160,7 +165,7 @@ export default function WorkspaceProjects() {
     try {
       await projectApi.remove(workspaceId, target.id, confirmName);
       ++requestRef.current;
-      setProjects((previous) => previous.filter((item) => item.id !== target.id));
+      setProjects((previous) => { const next=previous.filter((item) => item.id !== target.id); putPageCache(cacheUser,'projects:'+workspaceId,{workspace,projects:next}); return next; });
       setDeleteTarget(null);
       resetForm();
       setNotice("Đã xóa Project.");
@@ -179,7 +184,6 @@ export default function WorkspaceProjects() {
       <div className="space-y-5">
         <Link to="/workspaces" className="inline-flex items-center gap-2 text-sm text-muted hover:text-brand"><ArrowLeft size={16} /> Về Workspaces</Link>
         {error && <div role="alert" className="rounded-lg border border-down/40 bg-down/10 p-4 text-sm text-down">{error.message || "Could not load projects."}{import.meta.env.DEV && error.code ? ` (${error.code})` : ""}</div>}
-        {notice && <p role="status" className="rounded-lg border border-up/40 bg-up/10 p-4 text-sm text-up">{notice}</p>}
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-brand/25 bg-gradient-to-r from-[#332044]/90 via-[#231C3C] to-panel p-5 sm:p-6">
           <div className="flex items-center gap-3">
             <span className="rounded-xl bg-brand/15 p-3 text-brand"><Layers3 size={24}/></span>

@@ -1,8 +1,10 @@
+// API_MONITOR_V41B_UX_FULL_AUDIT_V2
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ArrowLeft, RefreshCw, Pencil, Trash2 } from "lucide-react";
 import PageHeader from "../components/layout/PageHeader";
 import { useAuth } from "../contexts/AuthContext";
+import { getPageCache, putPageCache, dropPageCache } from '../lib/pageCache';
 import { createMonitorApi } from "../services/monitorApi";
 import MonitorStatusBadge from "../components/monitors/MonitorStatusBadge";
 import MonitorForm from "../components/monitors/MonitorForm";
@@ -15,11 +17,13 @@ const stamp = (v) => v ? new Date(v).toLocaleString("vi-VN") : "—";
 export default function MonitorDetail() {
   const { monitorId } = useParams();
   const navigate = useNavigate();
-  const { apiFetch } = useAuth();
+  const { apiFetch, user } = useAuth();
+  const cacheUser = user?.id ?? user?.email;
   const api = useMemo(() => createMonitorApi(apiFetch), [apiFetch]);
-  const [monitor, setMonitor] = useState(null);
-  const [stats, setStats] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const initial=useMemo(()=>getPageCache(cacheUser,'monitor:detail:'+monitorId),[cacheUser,monitorId]);
+  const [monitor, setMonitor] = useState(()=>initial?.monitor??null);
+  const [stats, setStats] = useState(()=>initial?.stats??null);
+  const [loading, setLoading] = useState(()=>!initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -30,14 +34,17 @@ export default function MonitorDetail() {
 
   useEffect(() => {
     let active = true;
-    setLoading(true); setError("");
+    const cached=getPageCache(cacheUser,'monitor:detail:'+monitorId);
+    setLoading(!cached); setError("");
+    setMonitor(cached?.monitor??null);setStats(cached?.stats??null);
     Promise.all([api.get(monitorId), api.stats(monitorId)]).then(([m, s]) => {
       if (!active) return;
       setMonitor(m); setStats(s);
+      putPageCache(cacheUser,'monitor:detail:'+monitorId,{monitor:m,stats:s});
     }).catch((e) => { if (active) setError(e?.message ?? "Không tải được thông tin Monitor."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [api, monitorId, revision]);
+  }, [api, monitorId, revision,cacheUser]);
 
   useEffect(() => {
     const id = setInterval(refresh, 30_000);
@@ -46,6 +53,7 @@ export default function MonitorDetail() {
 
   async function save(payload) {
     const updated = await api.update(monitorId, payload);
+    dropPageCache(cacheUser,'monitor:detail:'+monitorId);
     setMonitor(updated); setEditing(false); setNotice("Đã lưu cấu hình Monitor."); refresh();
   }
   async function toggle() {

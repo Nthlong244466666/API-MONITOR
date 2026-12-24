@@ -36,7 +36,7 @@ export default function Sidebar() {
         {expanded && <span className="whitespace-nowrap text-xs">{pinnedOpen ? 'Thu gọn' : 'Mở rộng'}</span>}
       </button>
     </div>
-    <nav className="mt-2 min-h-0 flex-1 space-y-1 overflow-y-auto overflow-x-hidden px-3" aria-label="Main navigation">
+    <nav className="mt-2 min-h-0 flex-1 space-y-1 overflow-y-auto overflow-x-hidden px-3 [&::-webkit-scrollbar]:hidden" style={{ scrollbarWidth: "none", msOverflowStyle: "none" }} aria-label="Main navigation">
       {menuItems.map(({ path, label, icon: Icon }) => {
         const active = isMenuActive(path, pathname);
         return <Link key={path} to={path} title={!expanded ? label : undefined} aria-label={label} aria-current={active ? 'page' : undefined}

@@ -1,3 +1,4 @@
+// API_MONITOR_UI_NAV_SMOOTH_V1
 import { useEffect, useMemo, useState } from "react";
 import { Activity, AlertTriangle, CheckCircle2, Layers3 } from "lucide-react";
 import PageHeader from "../components/layout/PageHeader";
@@ -6,16 +7,18 @@ import TimeSeriesChart from "../components/analytics/TimeSeriesChart";
 import RecentIncidents from "../components/analytics/RecentIncidents";
 import { useAuth } from "../contexts/AuthContext";
 import { createAnalyticsApi } from "../services/analyticsApi";
+import { getPageCache, putPageCache } from "../lib/pageCache";
 import { formatInteger, formatPercent, formatMs, parseDashboardData } from "../services/analyticsFormat";
 
 const ranges = [{ value: "24h", label: "24 giờ" }, { value: "7d", label: "7 ngày" }, { value: "30d", label: "30 ngày" }];
 
 export default function Dashboard() {
-  const { apiFetch } = useAuth();
+  const { apiFetch, user } = useAuth();
+  const cacheUser = user?.id ?? user?.email;
   const api = useMemo(() => createAnalyticsApi(apiFetch), [apiFetch]);
   const [range, setRange] = useState("7d");
   // Dữ liệu luôn đi kèm range: tránh response 7d xuất hiện khi người dùng đã chọn 24h.
-  const [state, setState] = useState({ range: null, data: null, signature: null, fetchedAt: null, error: "" });
+  const [state, setState] = useState(() => getPageCache(cacheUser, "dashboard:7d") ?? { range: null, data: null, signature: null, fetchedAt: null, error: "" });
 
   useEffect(() => {
     let active = true;
@@ -51,6 +54,7 @@ export default function Dashboard() {
         const data = parseDashboardData(overview, trends, recent);
         const signature = JSON.stringify(data);
         const fetchedAt = new Date().toISOString();
+        putPageCache(cacheUser, `dashboard:${range}`, {range,data,signature,fetchedAt,error:""});
         setState((prev) => {
           // Không setState lại khi response y hệt: hạn chế re-render và animation vô ích.
           if (prev.range === range && prev.signature === signature && !prev.error) return prev;

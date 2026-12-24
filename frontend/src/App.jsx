@@ -1,3 +1,7 @@
+// API_MONITOR_V45_SCENARIOS_REGRESSION
+// API_MONITOR_V44_CONTRACT_TESTING
+// API_MONITOR_V42_MOCK
+// API_MONITOR_V41D_ADVANCED_REPORTS
 
 import { Routes, Route, Navigate } from "react-router";
 import { AuthProvider } from "./contexts/AuthContext";
@@ -9,6 +13,10 @@ import WorkspaceProjects from "./pages/WorkspaceProjects";
 import ProjectDetail from "./pages/ProjectDetail";
 import Requests from "./pages/Requests";
 import TestingCenter from "./pages/TestingCenter";
+import Contracts from "./pages/Contracts";
+import Scenarios from "./pages/Scenarios";
+import MockServers from "./pages/MockServers";
+import Reports from "./pages/Reports";
 import Environments from "./pages/Environments";
 import ProjectRequests from "./pages/ProjectRequests";
 import RequestStudio from "./pages/RequestStudio";
@@ -36,6 +44,10 @@ export default function App() {
             <Route path="workspaces/:workspaceId/projects/:projectId/requests/:requestId" element={<RequestStudio />} />
             <Route path="requests" element={<Requests />} />
             <Route path="testing" element={<TestingCenter />} />
+            <Route path="contracts" element={<Contracts />} />
+            <Route path="testing/scenarios" element={<Scenarios />} />
+            <Route path="mock-servers" element={<MockServers />} />
+            <Route path="reports" element={<Reports />} />
             <Route path="environments" element={<Environments />} />
             <Route path="monitors" element={<Monitors />} />
             <Route path="monitors/:monitorId" element={<MonitorDetail />} />

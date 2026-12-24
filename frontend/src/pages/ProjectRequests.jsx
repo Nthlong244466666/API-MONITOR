@@ -1,7 +1,9 @@
+// API_MONITOR_V41B_UX_FULL_AUDIT_V2
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { ArrowLeft, Plus, RefreshCw, Search } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
+import { getPageCache, putPageCache, dropPageCache } from '../lib/pageCache';
 import { createWorkspaceProjectApi } from "../services/workspaceProjectApi";
 import { createRequestApi } from "../services/requestApi";
 import PageHeader from "../components/layout/PageHeader";
@@ -27,12 +29,15 @@ export default function ProjectRequests() {
 
 function ProjectRequestManager() {
   const { workspaceId, projectId } = useParams();
-  const { apiFetch } = useAuth();
+  const { apiFetch, user } = useAuth();
+  const cacheUser = user?.id ?? user?.email;
   const { workspaceApi, projectApi } = useMemo(() => createWorkspaceProjectApi(apiFetch), [apiFetch]);
   const requestApi = useMemo(() => createRequestApi(apiFetch), [apiFetch]);
-  const [context, setContext] = useState(null);
-  const [data, setData] = useState({ key: null, items: [] });
-  const [loading, setLoading] = useState(true);
+  const initialKey = workspaceId+'/'+projectId;
+  const initial = useMemo(() => getPageCache(cacheUser,'project:requests:'+initialKey),[cacheUser,initialKey]);
+  const [context, setContext] = useState(() => initial?.context ?? null);
+  const [data, setData] = useState(() => initial?.data ?? {key:null,items:[]});
+  const [loading, setLoading] = useState(() => !initial);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [reload, setReload] = useState(0);
@@ -57,10 +62,11 @@ function ProjectRequestManager() {
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
+    const cached=getPageCache(cacheUser,'project:requests:'+key);
+    setLoading(!cached);
     setError(null);
-    setContext(null);
-    setData({ key: null, items: [] });
+    setContext(cached?.context ?? null);
+    setData(cached?.data ?? { key: null, items: [] });
     setForm(null);
     setDeleteTarget(null);
     setFormError(null);
@@ -78,11 +84,12 @@ function ProjectRequestManager() {
         if (!workspace || !project) throw new Error("Project not found or access denied.");
         setContext({ key, workspace, project });
         setData({ key, items });
+        putPageCache(cacheUser,'project:requests:'+key,{context:{key,workspace,project},data:{key,items}});
       })
       .catch((err) => { if (active) setError(err); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [workspaceApi, projectApi, requestApi, workspaceId, projectId, key, reload]);
+  }, [workspaceApi, projectApi, requestApi, workspaceId, projectId, key, reload,cacheUser]);
 
   function openCreate() { if (!busyRef.current && current) { setError(null); setFormError(null); setForm({ id: null, request: null }); } }
   function openEdit(request) { if (!busyRef.current && current) { setError(null); setFormError(null); setForm({ id: request.id, request }); } }
@@ -100,10 +107,12 @@ function ProjectRequestManager() {
         setData((old) => old.key === key ? {
           key, items: old.items.map((item) => item.id === editingId ? updated : item),
         } : old);
+        dropPageCache(cacheUser,'project:requests:'+key);
         setNotice("Request updated successfully.");
       } else {
         const created = await requestApi.create(workspaceId, projectId, payload);
         setData((old) => old.key === key ? { key, items: [created, ...old.items] } : old);
+        dropPageCache(cacheUser,'project:requests:'+key);
         setNotice("Request created successfully.");
       }
       setForm(null);
@@ -124,6 +133,7 @@ function ProjectRequestManager() {
       await requestApi.remove(workspaceId, projectId, deleteTarget.id, confirmName);
       setData((old) => old.key === key ? { key, items: old.items.filter((item) => item.id !== deleteTarget.id) } : old);
       setDeleteTarget(null);
+      dropPageCache(cacheUser,'project:requests:'+key);
       setNotice("Request and related data permanently deleted.");
     } catch (err) {
       setDeleteError(err);
