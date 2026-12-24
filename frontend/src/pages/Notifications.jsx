@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { Bell, CheckCheck, CircleAlert, CircleCheck, X } from 'lucide-react';
 import PageHeader from '../components/layout/PageHeader';
 import PushSettings from '../components/push/PushSettings';
+import TelegramSettings from '../components/notifications/TelegramSettings';
 import { useAuth } from '../contexts/AuthContext';
 import { createNotificationApi } from '../services/notificationApi';
 import { incidentDetailPath } from '../services/incidentApi';
@@ -150,6 +151,9 @@ export default function Notifications() {
           <span>Kênh cảnh báo · Web Push</span><span className="text-sm text-muted">{settingsOpen ? 'Thu gọn −' : 'Cài đặt +'}</span>
         </button>
         {settingsOpen && <div className="mt-4"><PushSettings /></div>}
+      </section>
+      <section className="rounded-xl border border-line bg-panel p-4">
+        <TelegramSettings />
       </section>
     </div>
   </>;

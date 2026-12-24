@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { socialEmail, equalSecret, pkceChallenge, validProvider, socialProviderConfig, publicOrigin, safeOAuthError } from '../src/lib/socialAuthRules.js';
+import { parseStartMessage, notificationMessageText, retryMs } from '../src/lib/telegramRules.js';
+test('providers allowlist',()=>{assert.equal(validProvider('google'),true);assert.equal(validProvider('github'),true);assert.equal(validProvider('telegram'),false);assert.equal(validProvider('fake'),false);});
+test('OAuth Telegram credentials do not re-enable Telegram login',()=>{assert.equal(socialProviderConfig('telegram',{TELEGRAM_OIDC_CLIENT_ID:'id',TELEGRAM_OIDC_CLIENT_SECRET:'secret'}),null);});
+test('external email normalization',()=>{assert.equal(socialEmail({provider:'github',subject:'123',verifiedEmail:'S@EXAMPLE.COM'}),'s@example.com');});
+test('CSRF comparison fails mismatched values',()=>{assert.equal(equalSecret('123','124'),false);assert.equal(equalSecret('abc','abc'),true);assert.equal(equalSecret('abc','ab'),false);});
+test('pkce challenge deterministic',()=>{assert.equal(pkceChallenge('abc'),'ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0');});
+test('social redirect origin rejects HTTP remote',()=>{assert.throws(()=>publicOrigin({SOCIAL_PUBLIC_ORIGIN:'http://evil.example'}));});
+test('oauth error allowlist',()=>{assert.equal(safeOAuthError('SENSITIVE_PROVIDER_ERROR'),'OAUTH_FAILED');});
+test('Telegram link accepts only private chat self',()=>{const update={message:{chat:{type:'private',id:123},from:{id:123},text:'/start '+'a'.repeat(32)}};assert.equal(parseStartMessage(update)?.chatId,'123');assert.equal(parseStartMessage({...update,message:{...update.message,from:{id:12}}}),null);});
+test('Telegram user message cannot embed newline secrets',()=>{assert.ok(!notificationMessageText({type:'OPENED',createdAt:'2026-12-24',incident:{monitor:{name:'hello\nworld'}}}).includes('hello\nworld'));});
+test('telegram exponential backoff',()=>{assert.equal(retryMs(1),30000);assert.equal(retryMs(2),60000);assert.equal(retryMs(99),900000);});

@@ -1,5 +1,8 @@
 
 import { Router } from "express";
+import { profilePatchSchema } from "../lib/profileRules.js";
+import { HttpError } from "../utils/HttpError.js";
+import { updateProfileName } from "../services/auth.service.js";
 import { rateLimit } from "express-rate-limit";
 
 import { requireAuth } from "../middleware/auth.middleware.js";
@@ -70,6 +73,13 @@ router.post(
 );
 
 router.get("/me", requireAuth, me);
+router.patch("/profile", requireAuthOrigin, requireAuth, async (req, res) => {
+  const parsed = profilePatchSchema.safeParse(req.body ?? {});
+  if (!parsed.success) throw new HttpError(400, "INVALID_INPUT", "Tên hiển thị không hợp lệ.");
+  const user = await updateProfileName(req.user.id, parsed.data.name);
+  res.setHeader("Cache-Control", "no-store");
+  return res.json({ success: true, data: user });
+});
 
 router.post(
   "/logout",

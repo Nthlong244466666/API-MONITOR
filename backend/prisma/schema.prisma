@@ -71,6 +71,11 @@ enum IncidentStatus {
 // =============================================
 
 model User {
+  passwordLoginEnabled Boolean @default(true) @map("password_login_enabled")
+  socialAccounts SocialAccount[]
+  socialOauthAttempts SocialOauthAttempt[]
+  telegramConnection TelegramConnection?
+  telegramLinkChallenges TelegramLinkChallenge[]
   pushSubscriptions PushSubscription[]
   environments ApiEnvironment[]
   testCollections TestCollection[]
@@ -279,6 +284,7 @@ model Incident {
 // =============================================
 
 model Notification {
+  telegramDeliveries TelegramDelivery[]
   pushDeliveries PushDelivery[]
   id         String           @id @default(uuid()) @db.Uuid
   incidentId String           @map("incident_id") @db.Uuid
@@ -659,4 +665,75 @@ model TestScenarioIteration {
   testRun TestRun? @relation(fields:[testRunId],references:[id],onDelete:SetNull)
   @@unique([scenarioRunId,rowIndex])
   @@map("test_scenario_iterations")
+}
+
+// API_MONITOR_V46_SOCIAL_TELEGRAM
+model SocialAccount {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  provider String @db.VarChar(20)
+  providerSubject String @map("provider_subject") @db.VarChar(255)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  @@unique([provider,providerSubject])
+  @@unique([userId,provider])
+  @@index([userId])
+  @@map("social_accounts")
+}
+model SocialOauthAttempt {
+  stateHash String @id @map("state_hash") @db.VarChar(64)
+  provider String @db.VarChar(20)
+  mode String @db.VarChar(12)
+  userId String? @map("user_id") @db.Uuid
+  codeVerifier String @map("code_verifier") @db.VarChar(128)
+  nonce String @db.VarChar(128)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  user User? @relation(fields:[userId],references:[id],onDelete:Cascade)
+  @@index([expiresAt])
+  @@map("social_oauth_attempts")
+}
+model TelegramConnection {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @unique @map("user_id") @db.Uuid
+  chatId String @unique @map("chat_id") @db.VarChar(32)
+  telegramUserId String @map("telegram_user_id") @db.VarChar(32)
+  enabled Boolean @default(true)
+  notifyOpened Boolean @default(true) @map("notify_opened")
+  notifyResolved Boolean @default(true) @map("notify_resolved")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  deliveries TelegramDelivery[]
+  @@map("telegram_connections")
+}
+model TelegramLinkChallenge {
+  codeHash String @id @map("code_hash") @db.VarChar(64)
+  userId String @map("user_id") @db.Uuid
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  @@index([expiresAt])
+  @@map("telegram_link_challenges")
+}
+model TelegramDelivery {
+  id String @id @default(uuid()) @db.Uuid
+  notificationId String @map("notification_id") @db.Uuid
+  connectionId String @map("connection_id") @db.Uuid
+  status String @default("PENDING") @db.VarChar(16)
+  attempts Int @default(0)
+  nextAttemptAt DateTime @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  lockedAt DateTime? @map("locked_at") @db.Timestamptz(3)
+  lastError String? @map("last_error") @db.VarChar(50)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  notification Notification @relation(fields:[notificationId],references:[id],onDelete:Cascade)
+  connection TelegramConnection @relation(fields:[connectionId],references:[id],onDelete:Cascade)
+  @@unique([notificationId,connectionId])
+  @@index([status,nextAttemptAt])
+  @@map("telegram_deliveries")
+}
+model TelegramBotCursor {
+  id Int @id
+  offset BigInt @default(0)
+  @@map("telegram_bot_cursors")
 }

@@ -15,6 +15,7 @@ import {
 
 import { useAuth } from "../contexts/AuthContext";
 import AuthShell from "../components/auth/AuthShell";
+import SocialLoginButtons from "../components/auth/SocialLoginButtons";
 import AuthField from "../components/auth/AuthField";
 
 export default function Login() {
@@ -149,6 +150,8 @@ export default function Login() {
           )}
         </button>
       </form>
+
+      <SocialLoginButtons />
 
       <p className="mt-6 text-center text-sm text-muted">
         Don't have an account?{" "}

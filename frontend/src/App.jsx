@@ -26,6 +26,8 @@ import Incidents from "./pages/Incidents";
 import IncidentDetail from "./pages/IncidentDetail";
 import Notifications from "./pages/Notifications";
 import Login from "./pages/Login";
+import AuthComplete from "./pages/AuthComplete";
+import AccountSettings from "./pages/AccountSettings";
 import Register from "./pages/Register";
 export default function App() {
   return (
@@ -33,6 +35,7 @@ export default function App() {
       
       <Routes>
         <Route path="/login" element={<Login />} />
+        <Route path="/auth/complete" element={<AuthComplete />} />
         <Route path="/register" element={<Register />} />
         <Route element={<ProtectedRoute />}>
           <Route element={<AppLayout />}>
@@ -54,6 +57,7 @@ export default function App() {
             <Route path="incidents" element={<Incidents />} />
             <Route path="incidents/:incidentId" element={<IncidentDetail />} />
             <Route path="notifications" element={<Notifications />} />
+            <Route path="account" element={<AccountSettings />} />
           </Route>
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

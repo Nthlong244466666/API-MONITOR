@@ -17,6 +17,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { authService } from "../services/authService";
 
 import AuthShell from "../components/auth/AuthShell";
+import SocialLoginButtons from "../components/auth/SocialLoginButtons";
 import AuthField from "../components/auth/AuthField";
 
 export default function Register() {
@@ -182,6 +183,8 @@ export default function Register() {
           )}
         </button>
       </form>
+
+      <SocialLoginButtons />
 
       <p className="mt-6 text-center text-sm text-muted">
         Already have an account?{" "}

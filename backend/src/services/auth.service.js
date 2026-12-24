@@ -86,6 +86,13 @@ export async function loginUser({ email, password }) {
   return createSession(user);
 }
 
+export async function updateProfileName(userId, name) {
+  // Scope writes to the authenticated user only; never accept userId from the body.
+  const result = await prisma.user.updateMany({ where: { id: userId }, data: { name } });
+  if (result.count !== 1) throw new HttpError(401, "UNAUTHORIZED", "Account is unavailable");
+  return prisma.user.findUnique({ where: { id: userId }, select: publicUser });
+}
+
 export async function getUserById(id) {
   const user = await prisma.user.findUnique({
     where: { id },

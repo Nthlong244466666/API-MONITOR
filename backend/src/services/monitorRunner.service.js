@@ -1,4 +1,5 @@
 import { prisma } from '../lib/prisma.js';
+import { queueTelegramForNotification } from './telegramAlerts.service.js';
 import { decryptRequestForExecution } from '../lib/secretsVault.js';
 import { safeHttpRequest } from '../lib/safeHttpClient.js';
 import { evaluateAssertions } from './assertion.service.js';
@@ -64,6 +65,7 @@ async function writeMonitorCheck(monitorId, outcome) {
               select: { id: true },
             });
             await queuePushForNotification(tx, latest.request.project.workspace.ownerId, notice.id);
+            await queueTelegramForNotification(tx, latest.request.project.workspace.ownerId, notice.id, 'OPENED');
           }
         } else if (next.status === 'UP' && latest.status !== 'UP') {
           // Also handles disabled/re-enabled monitors: status may be UNKNOWN
@@ -86,6 +88,7 @@ async function writeMonitorCheck(monitorId, outcome) {
                 select: { id: true },
               });
               await queuePushForNotification(tx, latest.request.project.workspace.ownerId, notice.id);
+              await queueTelegramForNotification(tx, latest.request.project.workspace.ownerId, notice.id, 'RESOLVED');
             }
           }
         }

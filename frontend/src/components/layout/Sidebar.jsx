@@ -51,9 +51,9 @@ export default function Sidebar() {
       </NavLink>
     </nav>
     <div className="shrink-0 border-t border-line p-3">
-      <div className="mb-2 flex items-center gap-3 rounded-lg px-2 py-2"><span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-brand"><UserRound size={18}/></span>
+      <Link to="/account" title="Xem hồ sơ người dùng" aria-label="Xem hồ sơ người dùng" className="mb-2 flex items-center gap-3 rounded-lg px-2 py-2 transition hover:bg-panel-hover focus-visible:outline-2 focus-visible:outline-brand"><span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-brand"><UserRound size={18}/></span>
         {expanded && <div className="min-w-0"><p className="truncate text-sm font-medium text-ink">{user?.name ?? 'User'}</p><p className="truncate text-xs text-muted">{user?.email ?? ''}</p></div>}
-      </div>
+      </Link>
       <button type="button" onClick={logout} title="Sign out" aria-label="Sign out" className={clsx(common,'w-full text-muted hover:bg-panel-hover hover:text-ink')}>
         <LogOut size={19} className="shrink-0"/>{expanded && <span>Sign out</span>}
       </button>
