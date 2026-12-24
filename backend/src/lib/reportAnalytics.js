@@ -1,4 +1,5 @@
 // v4.1-D: deterministic, side-effect-free test-run analytics. No credentials or bodies.
+import { REPORT_PUBLIC_CODES } from './errorCodes.js'; // API_MONITOR_MIN0104
 export const REPORT_SAMPLE_LIMIT = 500;
 export const REPORT_RANGES = Object.freeze([7, 30, 90]);
 const LABELS = {
@@ -6,15 +7,7 @@ const LABELS = {
   HTTP_4XX: 'HTTP 4xx', ASSERTION: 'Assertion', CONDITION: 'Điều kiện',
   ENVIRONMENT: 'Environment / biến', CONFIG: 'Cấu hình', OTHER: 'Khác',
 };
-const PUBLIC_CODES = new Set([
-  'TIMEOUT','DNS_ERROR','NETWORK_ERROR','UNSAFE_TARGET','RATE_LIMITED','EXECUTION_BUSY',
-  'INVALID_REQUEST_CONFIG','REQUEST_CHANGED','REQUEST_NOT_FOUND','VARIABLE_MISSING',
-  'VARIABLE_UNRESOLVED','ENVIRONMENT_UNAVAILABLE','EXTRACTION_NOT_JSON',
-  'EXTRACTION_PATH_MISSING','EXTRACTION_TYPE_INVALID','EXTRACTION_RULE_INVALID',
-  'EXTRACTION_VALUE_TOO_LONG','EXTRACTION_BODY_INVALID','RESPONSE_TOO_LARGE',
-  'WORKER_INTERRUPTED','EXECUTION_FAILED','CONDITION_FALSE','CONDITION_INVALID',
-]);
-export const publicCode = value => PUBLIC_CODES.has(value) ? value : (value ? 'OTHER' : null);
+export const publicCode = value => REPORT_PUBLIC_CODES.has(value) ? value : (value ? 'OTHER' : null);
 export const finite = v => Number.isFinite(Number(v)) && v !== null && v !== undefined ? Number(v) : null;
 export const round = n => n == null || !Number.isFinite(n) ? null : Math.round(n * 10) / 10;
 export function percentile(values, percentileValue) {
@@ -27,7 +20,7 @@ export function percentile(values, percentileValue) {
 export function categorizeFailure(step) {
   if (step.status !== 'FAILED') return null;
   const code=publicCode(step.errorCode);
-  if (step.skipReason === 'CONDITION_FALSE' || code === 'CONDITION_FALSE' || code === 'CONDITION_INVALID') return 'CONDITION';
+  if (step.skipReason === 'CONDITION_FALSE' || code === 'CONDITION_FALSE' || code === 'CONDITION_INVALID' || code === 'CONDITION_NOT_MET') return 'CONDITION';
   if (code === 'TIMEOUT') return 'TIMEOUT';
   if (code === 'DNS_ERROR' || code === 'NETWORK_ERROR') return 'NETWORK';
   if (code === 'ENVIRONMENT_UNAVAILABLE' || ['VARIABLE_MISSING','VARIABLE_UNRESOLVED'].includes(code)) return 'ENVIRONMENT';

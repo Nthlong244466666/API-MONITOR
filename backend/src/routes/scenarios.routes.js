@@ -1,6 +1,7 @@
 // API_MONITOR_V45_SCENARIO_ROUTES - authenticated and bounded.
 import {Router} from 'express';
 import {z} from 'zod';
+import { patchSchemaWithoutDefaults } from '../lib/patchSchema.js';
 import {requireAuth} from '../middleware/auth.middleware.js';
 import {executionRateLimit} from '../middleware/executionLimit.middleware.js';
 import {HttpError} from '../utils/HttpError.js';
@@ -11,7 +12,7 @@ const row=z.record(z.string().min(1).max(64),v);
 const extraction=z.object({name:z.string().max(64),path:z.string().max(256)}).strict();
 const step=z.object({requestId:z.union([id,z.literal('')]),phase:z.enum(['SETUP','TEST','TEARDOWN']),urlTemplate:z.string().max(2048).nullable().optional(),extractRules:z.array(extraction).max(5).optional(),workflowPolicy:z.any().nullable().optional()}).strict();
 const base=z.object({name:z.string().trim().min(2).max(120),description:z.string().trim().max(500).default(''),steps:z.array(step).max(30),dataRows:z.array(row).max(20).default([])}).strict();
-const create=base.extend({projectId:id});const patch=base.partial().refine(x=>Object.keys(x).length>0);
+const create=base.extend({projectId:id});const patch=patchSchemaWithoutDefaults(base);
 const environment=z.object({environmentId:id.nullable().optional()}).strict();
 function parse(schema,input){const result=schema.safeParse(input);if(!result.success)throw new HttpError(400,'INVALID_INPUT',result.error.issues[0]?.message?.slice(0,200)||'Dữ liệu không hợp lệ.');return result.data;}
 const wrap=f=>async(req,res)=>res.json({success:true,data:await f(req)});

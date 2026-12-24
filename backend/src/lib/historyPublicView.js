@@ -1,11 +1,8 @@
 import { sanitizeResponse } from './responseSanitizer.js';
+import { EXECUTION_PUBLIC_CODES } from './errorCodes.js'; // API_MONITOR_MIN0104
 
 // Historical rows, particularly from pre-v1.2, are not necessarily sanitized.
 // Whitelist all outward fields rather than spreading a raw database object.
-const safeErrors = new Set([
-  'TIMEOUT', 'RESPONSE_TOO_LARGE', 'DNS_ERROR', 'INVALID_REQUEST_CONFIG',
-  'NETWORK_ERROR', 'UNSAFE_TARGET',
-]);
 const safeReasons = new Set(['INVALID_RESPONSE_JSON', 'UNSUPPORTED_ASSERTION']);
 const safeTypes = new Set(['STATUS', 'LATENCY', 'JSON']);
 const safeOperators = new Set(['EQ', 'LT', 'LTE', 'EXISTS']);
@@ -41,7 +38,7 @@ export function publicExecution(row, detail = false) {
     responseTimeMs: isMillis(row.responseTimeMs) ? row.responseTimeMs : null,
     isSuccess: row.isSuccess === true,
     errorMessage: row.errorMessage == null ? null :
-      (safeErrors.has(row.errorMessage) ? row.errorMessage : 'EXECUTION_ERROR'),
+      (EXECUTION_PUBLIC_CODES.has(row.errorMessage) ? row.errorMessage : 'EXECUTION_ERROR'),
   };
   if (detail) {
     result.responseBody = null;

@@ -2,6 +2,7 @@
 // API_MONITOR_V41C_WORKFLOW_RUNNER
 import { Router } from 'express';
 import { z } from 'zod';
+import { patchSchemaWithoutDefaults } from '../lib/patchSchema.js';
 import { requireAuth } from '../middleware/auth.middleware.js';
 import { executionRateLimit } from '../middleware/executionLimit.middleware.js';
 import { HttpError } from '../utils/HttpError.js';
@@ -17,7 +18,7 @@ const retry = z.object({ maxRetries:z.number().int().min(0).max(3).default(0), b
 const workflowPolicy = z.object({ condition: condition.nullable().default(null), delayMs:z.number().int().min(0).max(10000).default(0), retry:retry.default({}), onFailure:z.enum(['INHERIT','STOP','CONTINUE']).default('INHERIT') }).strict();
 const steps = z.array(z.object({ requestId: uuid, extractRules: z.array(extraction).max(5).default([]), urlTemplate: z.string().max(2048).nullable().optional(), workflowPolicy: workflowPolicy.nullable().optional() }).strict()).min(0).max(30).refine(v => new Set(v.map(x => x.requestId)).size === v.length, 'Không được trùng request.');
 const create = z.object({ name: z.string().trim().min(2).max(120), description: z.string().trim().max(500).default(''), stopOnFailure: z.boolean().default(false), steps }).strict();
-const patch = create.partial().refine(x => Object.keys(x).length > 0);
+const patch = patchSchemaWithoutDefaults(create);
 const listing = z.object({ search: z.string().trim().max(100).default(''), runState: z.enum(['ALL','HAS_RUNS','NEVER_RUN']).default('ALL'), page: z.coerce.number().int().min(1).max(10000).default(1), limit: z.coerce.number().int().min(1).max(50).default(20) }).strict();
 const runListing = listing.omit({ search: true, runState: true });
 const ids = z.object({ left: uuid, right: uuid }).strict().refine(x => x.left !== x.right);

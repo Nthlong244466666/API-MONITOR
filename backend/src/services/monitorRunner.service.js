@@ -1,7 +1,10 @@
 import { prisma } from '../lib/prisma.js';
+import { withSerializableTransaction } from '../lib/transaction.js';
 import { queueTelegramForNotification } from './telegramAlerts.service.js';
 import { decryptRequestForExecution } from '../lib/secretsVault.js';
 import { safeHttpRequest } from '../lib/safeHttpClient.js';
+import { parseMockUrl } from '../lib/mockEngine.js';
+import { dispatchMockRequest } from './mockServers.service.js';
 import { evaluateAssertions } from './assertion.service.js';
 import { validateTargetUrl, UnsafeTargetError } from '../lib/ssrfGuard.js';
 import { withExecutionSlot } from '../middleware/executionLimit.middleware.js';
@@ -22,9 +25,8 @@ async function queuePushForNotification(tx, userId, notificationId) {
 // Idempotent transitions; a partial unique index in schema.prisma additionally
 // enforces at most one OPEN incident per monitor across processes.
 async function writeMonitorCheck(monitorId, outcome) {
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    try {
-      return await prisma.$transaction(async (tx) => {
+  // Retry the *entire* DB transaction, never repeat the HTTP/mock request.
+  return withSerializableTransaction(async (tx) => {
         const latest = await tx.monitor.findUnique({
           where: { id: monitorId },
           select: {
@@ -93,20 +95,13 @@ async function writeMonitorCheck(monitorId, outcome) {
           }
         }
         return check;
-      }, { isolationLevel: 'Serializable', maxWait: 5000, timeout: 10000 });
-    } catch (error) {
-      // PostgreSQL serialization/deadlock conflict: retry whole transaction.
-      if (error?.code === 'P2034' && attempt < 2) continue;
-      throw error;
-    }
-  }
-  return null;
+  });
 }
 
 // Scheduler already claimed the due interval in PostgreSQL. Never store raw
 // HTTP response, URL, headers, secrets, or assertion actual JSON values.
-export async function runClaimedMonitor(monitorId) {
-  const monitor = await prisma.monitor.findUnique({
+export async function runClaimedMonitor(monitorId, { shouldCancel = null } = {}) {
+  const lookup = {
     where: { id: monitorId },
     select: {
       id: true, isEnabled: true, timeoutMs: true,
@@ -118,27 +113,43 @@ export async function runClaimedMonitor(monitorId) {
         },
       },
     },
-  });
+  };
+  const monitor = await prisma.monitor.findUnique(lookup);
   if (!monitor?.isEnabled) return null;
   const ownerId = monitor.request.project.workspace.ownerId;
 
   return withExecutionSlot(ownerId, async () => {
+    // The monitor or its saved request might have changed while waiting.
+    // Re-read under the acquired slot before any HTTP/mock side effect.
+    const current = await prisma.monitor.findUnique(lookup);
+    if (!current?.isEnabled || current.request.project.workspace.ownerId !== ownerId) return null;
     let statusCode = null;
     let responseTimeMs = null;
     let isSuccess = false;
     let errorMessage = null;
     const started = performance.now();
     try {
-      const target = decryptRequestForExecution(monitor.request);
-      validateTargetUrl(target.url);
-      const result = await safeHttpRequest({ ...target, timeoutMs: monitor.timeoutMs });
+      const target = decryptRequestForExecution(current.request);
+      // Virtual Mock URLs are dispatched in-process under the monitor owner's account.
+      // No DNS or HTTP request is made to the .invalid host; all other URLs retain SSRF checks.
+      const virtualMock = parseMockUrl(target.url);
+      if (!virtualMock) validateTargetUrl(target.url);
+      const result = virtualMock
+        ? await dispatchMockRequest(ownerId, target)
+        : await safeHttpRequest({ ...target, timeoutMs: current.timeoutMs });
+      // Virtual Mock execution has its own bounded delay. Compare the actual
+      // elapsed execution time with this monitor's timeout before marking UP.
+      // Keep the Mock execution in-process; never weaken the outbound SSRF guard.
+      if (virtualMock && result.responseTimeMs > current.timeoutMs) {
+        throw Object.assign(new Error('Mock timeout'), { code: 'TIMEOUT' });
+      }
       statusCode = result.statusCode;
       responseTimeMs = result.responseTimeMs;
-      isSuccess = evaluateAssertions(monitor.request.assertions, result).isSuccess;
+      isSuccess = evaluateAssertions(current.request.assertions, result).isSuccess;
     } catch (error) {
       errorMessage = error instanceof UnsafeTargetError ? 'UNSAFE_TARGET' : safeFailureCode(error);
       responseTimeMs = Math.round(performance.now() - started);
     }
     return writeMonitorCheck(monitorId, { statusCode, responseTimeMs, isSuccess, errorMessage });
-  });
+  }, { mode: 'wait', waitTimeoutMs: 35_000, shouldCancel });
 }

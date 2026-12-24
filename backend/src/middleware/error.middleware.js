@@ -9,18 +9,20 @@ export function errorHandler(err, req, res, next) {
   if (err instanceof HttpError) {
     const status =
       Number.isInteger(err.status) &&
-      err.status >= 400 &&
-      err.status < 500
+      ((err.status >= 400 && err.status < 500) ||
+        err.status === 502 || err.status === 503)
         ? err.status
         : 500;
 
-    if (status < 500) {
+    if (status !== 500) {
+      // Log only stable metadata: never serialize URLs with queries or error details.
+      if (status >= 500) console.error('[API ERROR]', status, err.code, req.method, req.path);
       return res.status(status).json({
         success: false,
         error: {
           code: err.code,
           message: err.message,
-          ...(err.details !== undefined && {
+          ...(status < 500 && err.details !== undefined && {
             details: err.details,
           }),
         },

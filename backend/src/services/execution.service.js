@@ -37,11 +37,15 @@ export async function executeSavedRequest(userId, workspaceId, projectId, reques
     const saved = await prisma.apiRequest.findFirst({
       where: { id: requestId, ...scope(userId, workspaceId, projectId) },
       select: {
-        id: true, name: true, method: true, url: true, headers: true, body: true,
+        id: true, name: true, method: true, updatedAt: true, url: true, headers: true, body: true,
         assertions: { select: { id: true, type: true, operator: true, target: true, expectedValue: true, isEnabled: true } },
       },
     });
     if (!saved) throw new HttpError(404, 'REQUEST_NOT_FOUND', 'API request not found');
+    // Recheck immutable request revision AFTER acquiring the slot.
+    if (workflow?.expectedUpdatedAt != null &&
+        (saved.updatedAt?.getTime() !== workflow.expectedUpdatedAt || saved.method !== workflow.expectedMethod))
+      throw new HttpError(409, 'REQUEST_CHANGED', 'Request changed after queueing');
     const decrypted = decryptRequestForExecution(saved);
     const target = workflow ? resolveRequest({ ...decrypted, url: workflow.urlTemplate || decrypted.url }, workflow.values) : decrypted;
 
@@ -116,5 +120,5 @@ export async function executeSavedRequest(userId, workspaceId, projectId, reques
       assertionResults, errorMessage, contractValidation: contractValidation ? {passed:contractValidation.passed,issueCount:contractValidation.issues.length,issues:contractValidation.issues} : null,
       ...(workflow ? { workflowValues } : {}),
     };
-  });
+  }, workflow?.backgroundSlot ? { mode: 'wait', waitTimeoutMs: 35_000, shouldCancel: workflow.backgroundSlot.shouldCancel } : undefined);
 }

@@ -54,23 +54,22 @@ export function createApiClient({
     let response = await send(getAccessToken());
 
     if (response.status === 401) {
+      // API_MONITOR_MIN0104: transient refresh/network failure must not clear auth.
       try {
         const nextToken = await refreshAccessToken();
 
         if (!nextToken) {
-          throw new Error("Session unavailable");
+          throw new ApiError("SESSION_EXPIRED", "Your session has expired.", undefined, 401);
         }
 
         response = await send(nextToken);
-      } catch {
-        onUnauthorized();
-
-        throw new ApiError(
-          "SESSION_EXPIRED",
-          "Your session has expired.",
-          undefined,
-          401
-        );
+      } catch (error) {
+        // Only an explicit authentication rejection proves the session expired.
+        if (error?.status === 401) {
+          onUnauthorized();
+          throw new ApiError("SESSION_EXPIRED", "Your session has expired.", undefined, 401);
+        }
+        throw error;
       }
     }
 

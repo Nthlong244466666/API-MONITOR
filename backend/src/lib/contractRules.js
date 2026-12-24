@@ -34,6 +34,22 @@ function internalRef(doc,ref){
  }
  return plain(cur)?cur:null;
 }
+// Follow bounded, local OpenAPI references without accepting external URLs.
+// A broken or cyclic reference must never turn validation into a false PASS.
+function resolveTopLevelRef(document,input,label){
+ let node=input;const visiting=new Set();
+ for(let depth=0;plain(node)&&Object.hasOwn(node,'$ref');depth++){
+  if(depth>=24)throw Error(`${label}: vượt giới hạn độ sâu $ref.`);
+  const ref=node.$ref;
+  if(typeof ref!=='string'||visiting.has(ref))throw Error(`${label}: $ref không hợp lệ hoặc có vòng lặp.`);
+  if(Object.keys(node).some(k=>!['$ref','summary','description','$comment'].includes(k)))
+   throw Error(`${label}: chưa hỗ trợ thuộc tính bổ sung cạnh $ref.`);
+  visiting.add(ref);
+  node=internalRef(document,ref);
+  if(!node)throw Error(`${label}: không tìm thấy tham chiếu nội bộ.`);
+ }
+ return node;
+}
 export function validateSchema(schema,value,{document=schema,maxIssues=30}={}){
  const issues=[];const seen=new Set();maxIssues=Math.max(1,Math.min(30,Number.isInteger(maxIssues)?maxIssues:30));
  const add=(p,code,detail)=>{if(issues.length<maxIssues)issues.push({path:p,code,detail});};
@@ -131,12 +147,15 @@ export function normalizeOpenApi(document){
   for(const [method,op] of Object.entries(methods)){
    if(!METHODS.includes(method.toUpperCase())||!plain(op))continue;
    if(!plain(op.responses))continue;
-   for(const [code,res] of Object.entries(op.responses)){
-    if(!/^(?:[1-5]\d\d|default)$/.test(code)||!plain(res))continue;
+   for(const [code,rawResponse] of Object.entries(op.responses)){
+    if(!/^(?:[1-5]\d\d|default)$/.test(code)||!plain(rawResponse))continue;
+    const res=resolveTopLevelRef(document,rawResponse,'Response');
     const content=plain(res.content)?res.content:{};
     const media=plain(content['application/json'])?'application/json':Object.keys(content).find(k=>k.endsWith('+json'))??null;
     const s=media&&plain(content[media]?.schema)?content[media].schema:null;
-    endpoints.push({method:method.toUpperCase(),path,status:code,mediaType:media,unsupportedMedia:!media&&Object.keys(content).length>0,schema:s,responseHeaders:plain(res.headers)?res.headers:{}});
+    const responseHeaders=Object.fromEntries(Object.entries(plain(res.headers)?res.headers:{})
+     .map(([name,header])=>[name,resolveTopLevelRef(document,header,'Header')]));
+    endpoints.push({method:method.toUpperCase(),path,status:code,mediaType:media,unsupportedMedia:!media&&Object.keys(content).length>0,schema:s,responseHeaders});
    }
   }
  }
@@ -181,22 +200,51 @@ export function checkContractResponse(document,{method,url,statusCode,headers={}
  }
  return{passed:!issues.length,issues:issues.slice(0,30),matched:{method,path:definition.path,status:definition.status}};
 }
+// Compare the effective schema, not the $ref wrapper. Pair tracking terminates
+// recursive object definitions; limits bound comparisons of arbitrary input.
+function compareSchemaTree(beforeDoc,afterDoc,leftInput,rightInput,at,add,visited,depth=0){
+ if(depth>24){add('SCHEMA_DEPTH_LIMIT',at);return;}
+ const left=resolveTopLevelRef(beforeDoc,leftInput,'Schema');
+ const right=resolveTopLevelRef(afterDoc,rightInput,'Schema');
+ if(!plain(left)||!plain(right)){add('SCHEMA_INVALID',at);return;}
+ let rightSet=visited.get(left);
+ if(rightSet?.has(right))return;
+ if(!rightSet){rightSet=new WeakSet();visited.set(left,rightSet);}
+ rightSet.add(right);
+ const typeA=JSON.stringify(left.type??null),typeB=JSON.stringify(right.type??null);
+ if(typeA!==typeB)add('TYPE_CHANGED',at);
+ const oldProps=plain(left.properties)?left.properties:{};
+ const newProps=plain(right.properties)?right.properties:{};
+ for(const key of Object.keys(oldProps)){
+  if(!safeKey(key))continue;
+  if(!Object.hasOwn(newProps,key))add('PROPERTY_REMOVED',`${at}.${key}`);
+  else if(plain(oldProps[key])&&plain(newProps[key]))
+   compareSchemaTree(beforeDoc,afterDoc,oldProps[key],newProps[key],`${at}.${key}`,add,visited,depth+1);
+ }
+ const requiredBefore=Array.isArray(left.required)?left.required:[];
+ const requiredAfter=Array.isArray(right.required)?right.required:[];
+ for(const key of requiredAfter)if(safeKey(key)&&!requiredBefore.includes(key))add('NEW_REQUIRED_FIELD',`${at}.${key}`);
+ if(plain(left.items)&&plain(right.items))
+  compareSchemaTree(beforeDoc,afterDoc,left.items,right.items,`${at}[]`,add,visited,depth+1);
+ if(plain(left.additionalProperties)&&plain(right.additionalProperties))
+  compareSchemaTree(beforeDoc,afterDoc,left.additionalProperties,right.additionalProperties,`${at}.*`,add,visited,depth+1);
+ if(left.additionalProperties!==false&&right.additionalProperties===false)
+  add('ADDITIONAL_PROPERTIES_RESTRICTED',at);
+}
 export function compareContracts(before,after){
  const old=normalizeOpenApi(before),next=normalizeOpenApi(after);const changes=[];
+ const add=(type,at)=>{if(changes.length<120)changes.push({severity:'BREAKING',type,at});};
  const signature=e=>`${e.method} ${e.path} ${e.status}`;
  const map=new Map(next.map(e=>[signature(e),e]));
  for(const item of old){
-  const n=map.get(signature(item));
-  if(!n){changes.push({severity:'BREAKING',type:'REMOVED_RESPONSE',at:signature(item)});continue;}
+  const at=signature(item),n=map.get(at);
+  if(!n){add('REMOVED_RESPONSE',at);continue;}
   if(item.schema&&n.schema){
-   const oldType=JSON.stringify(item.schema.type??null),newType=JSON.stringify(n.schema.type??null);
-   if(oldType!==newType)changes.push({severity:'BREAKING',type:'TYPE_CHANGED',at:signature(item)});
-   const oldProperties=plain(item.schema.properties)?item.schema.properties:{};
-   const newProperties=plain(n.schema.properties)?n.schema.properties:{};
-   for(const key of Object.keys(oldProperties))if(!Object.hasOwn(newProperties,key))changes.push({severity:'BREAKING',type:'PROPERTY_REMOVED',at:`${signature(item)}.${key}`});
-   for(const key of Array.isArray(n.schema.required)?n.schema.required:[])if(!(item.schema.required??[]).includes(key))changes.push({severity:'BREAKING',type:'NEW_REQUIRED_FIELD',at:`${signature(item)}.${key}`});
+   try{compareSchemaTree(before,after,item.schema,n.schema,at,add,new WeakMap());}
+   catch{add('REF_UNRESOLVED',at);}
   }
  }
- for(const item of next)if(!old.some(x=>signature(x)===signature(item)))changes.push({severity:'INFO',type:'NEW_RESPONSE',at:signature(item)});
+ for(const item of next)if(!old.some(x=>signature(x)===signature(item)))
+  if(changes.length<120)changes.push({severity:'INFO',type:'NEW_RESPONSE',at:signature(item)});
  return {breaking:changes.filter(x=>x.severity==='BREAKING').length,changes:changes.slice(0,120),note:'Phân tích thay đổi phổ biến; không thay thế kiểm chứng tương thích toàn diện.'};
 }

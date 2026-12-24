@@ -5,3 +5,9 @@ generated/
 .env.*
 !.env.example
 *.log
+
+# Local installer backups and receipts (do not commit)
+.api-monitor-backups/
+.api-monitor-v*-install.json
+.backup-*/
+*.backup-*

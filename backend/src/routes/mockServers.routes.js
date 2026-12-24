@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { patchSchemaWithoutDefaults } from '../lib/patchSchema.js';
 import { requireAuth } from '../middleware/auth.middleware.js';
 import { HttpError } from '../utils/HttpError.js';
 import { validatePathPattern } from '../lib/mockEngine.js';
@@ -29,7 +30,7 @@ const endpointData=z.object({
   fault:z.enum(['TIMEOUT','NETWORK']).nullable().default(null),
   isEnabled:z.boolean().default(true),
 }).strict();
-const endpointPatch=endpointData.partial().refine(x=>Object.keys(x).length>0);
+const endpointPatch=patchSchemaWithoutDefaults(endpointData);
 const previewBody=z.object({
   method:z.enum(['GET','POST','PUT','PATCH','DELETE','HEAD','OPTIONS']),
   path:z.string().min(1).max(200),query:z.string().max(1000).default(''),

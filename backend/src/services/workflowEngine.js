@@ -1,20 +1,12 @@
 import { checkWorkflowCondition, normalizeWorkflowPolicy, retryDelayMs, shouldRetryWorkflow } from './workflowPolicy.js';
+import { WORKFLOW_PUBLIC_CODES } from '../lib/errorCodes.js'; // API_MONITOR_MIN0104
 
 export class WorkflowCancelled extends Error {
   constructor() { super('WORKFLOW_CANCELLED'); this.code = 'WORKFLOW_CANCELLED'; }
 }
 
-const SAFE_CODES = new Set([
-  'REQUEST_NOT_FOUND', 'UNSAFE_TARGET', 'EXECUTION_BUSY', 'RATE_LIMITED',
-  'INVALID_REQUEST_CONFIG', 'REQUEST_CHANGED', 'VARIABLE_MISSING',
-  'VARIABLE_UNRESOLVED', 'EXTRACTION_NOT_JSON', 'EXTRACTION_PATH_MISSING',
-  'EXTRACTION_TYPE_INVALID', 'EXTRACTION_RULE_INVALID',
-  'EXTRACTION_VALUE_TOO_LONG', 'EXTRACTION_BODY_INVALID',
-  'ENVIRONMENT_UNAVAILABLE', 'REQUEST_TIMEOUT', 'TIMEOUT', 'DNS_ERROR',
-  'RESPONSE_TOO_LARGE', 'NETWORK_ERROR',
-]);
 export function publicWorkflowError(code) {
-  return SAFE_CODES.has(code) ? code : 'EXECUTION_FAILED';
+  return WORKFLOW_PUBLIC_CODES.has(code) ? code : 'EXECUTION_FAILED';
 }
 
 // Delays are interruptible. Caller checks the persisted cancel flag; no JS scripts or secrets are stored.
@@ -41,7 +33,10 @@ export async function executeWorkflowStep({ policy: rawPolicy, method, values, e
     if (await isCancelled()) throw new WorkflowCancelled();
     let result = null, exceptionCode = null, rawExceptionCode = null;
     try { result = await execute(); }
-    catch (error) { exceptionCode = publicWorkflowError(error?.code); rawExceptionCode = error?.code; }
+    catch (error) {
+      if (error?.code === 'WORKFLOW_CANCELLED') throw error;
+      exceptionCode = publicWorkflowError(error?.code); rawExceptionCode = error?.code;
+    }
     const passed = Boolean(result?.isSuccess);
     const httpStatus = Number.isInteger(result?.statusCode) ? result.statusCode : null;
     const errorCode = passed ? null : exceptionCode || publicWorkflowError(result?.errorMessage);

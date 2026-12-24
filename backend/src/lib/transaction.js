@@ -5,14 +5,23 @@ import { HttpError } from "../utils/HttpError.js";
 const MAX_RETRIES = 3;
 const RETRYABLE_CODES = new Set(["P2034", "40001", "40P01"]);
 
-function isRetryableTransactionError(error) {
-  return [
-    error?.code,
-    error?.meta?.code,
-    error?.meta?.sqlState,
-    error?.cause?.code,
-    error?.cause?.sqlState,
-  ].some((code) => RETRYABLE_CODES.has(code));
+// Prisma 7/adapter-pg can wrap PostgreSQL SQLSTATE beneath driverAdapterError.
+// Inspect only explicit error metadata; never match arbitrary error.message text.
+export function isRetryableTransactionError(error) {
+  const queue = [error];
+  const seen = new Set();
+  while (queue.length && seen.size < 24) {
+    const item = queue.shift();
+    if (!item || typeof item !== 'object' || seen.has(item)) continue;
+    seen.add(item);
+    if ([item.code, item.sqlState, item.sqlstate, item.originalCode]
+      .some(code => typeof code === 'string' && RETRYABLE_CODES.has(code))) return true;
+    for (const key of ['meta', 'cause', 'driverAdapterError', 'originalError', 'innerError']) {
+      if (item[key] && typeof item[key] === 'object') queue.push(item[key]);
+    }
+    if (Array.isArray(item.errors)) queue.push(...item.errors.slice(0, 8));
+  }
+  return false;
 }
 
 function delay(ms) {

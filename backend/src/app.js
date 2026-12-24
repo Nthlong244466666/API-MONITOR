@@ -5,6 +5,7 @@
 // API_MONITOR_V41D_ADVANCED_REPORTS
 import express from 'express';
 import cookieParser from 'cookie-parser';
+import { configureTrustedProxy } from './lib/trustedProxy.js';
 import healthRoutes from './routes/health.routes.js';
 import databaseRoutes from './routes/database.routes.js';
 import authRoutes from './routes/auth.routes.js';
@@ -33,6 +34,7 @@ import { startSessionCleanup } from './jobs/sessionCleanup.js';
 
 const app = express();
 app.disable('x-powered-by');
+configureTrustedProxy(app);
 if (process.env.NODE_ENV === 'production' && process.env.COOKIE_SECURE !== 'true') {
   throw new Error('Production requires secure cookies and HTTPS');
 }

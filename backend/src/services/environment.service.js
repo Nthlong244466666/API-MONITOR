@@ -17,7 +17,13 @@ export async function createEnvironment(userId, data) {
   catch (error) { if (error.code === 'P2002') throw new HttpError(409, 'ENVIRONMENT_EXISTS', 'Tên môi trường đã tồn tại.'); throw error; }
 }
 export async function updateEnvironment(userId, id, data) {
-  const count = await prisma.apiEnvironment.updateMany({ where: isOwner(userId, id), data });
+  let count;
+  try {
+    count = await prisma.apiEnvironment.updateMany({ where: isOwner(userId, id), data });
+  } catch (error) {
+    if (error?.code === 'P2002') throw new HttpError(409, 'ENVIRONMENT_EXISTS', 'Tên môi trường đã tồn tại.');
+    throw error;
+  }
   if (!count.count) throw notFound();
   return prisma.apiEnvironment.findFirst({ where: isOwner(userId, id), select: view });
 }

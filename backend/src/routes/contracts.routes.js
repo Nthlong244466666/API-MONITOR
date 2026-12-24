@@ -1,12 +1,13 @@
 import {Router} from 'express';
 import {z} from 'zod';
+import { patchSchemaWithoutDefaults } from '../lib/patchSchema.js';
 import {requireAuth} from '../middleware/auth.middleware.js';
 import {HttpError} from '../utils/HttpError.js';
 import * as service from '../services/contract.service.js';
 const router=Router();router.use(requireAuth);router.use((_req,res,next)=>{res.set('Cache-Control','no-store');next()});
 const uuid=z.uuid();
 const create=z.object({projectId:uuid,name:z.string().trim().min(2).max(120),version:z.string().trim().min(1).max(40),source:z.string().min(2).max(512000),format:z.enum(['auto','json','yaml']).default('auto')}).strict();
-const update=create.omit({projectId:true}).partial().refine(x=>Object.keys(x).length>0);
+const update=patchSchemaWithoutDefaults(create.omit({projectId:true}));
 const parse=(schema,input)=>{const parsed=schema.safeParse(input);if(!parsed.success)throw new HttpError(400,'INVALID_INPUT','Dữ liệu Contract không hợp lệ.');return parsed.data;};
 const wrap=fn=>async(req,res,next)=>{try{res.json({success:true,data:await fn(req)})}catch(e){next(e)}};
 router.get('/',wrap(req=>service.listContracts(req.user.id,parse(z.object({projectId:uuid}).strict(),req.query).projectId)));

@@ -94,11 +94,25 @@ async function processRun(id) {
             // Preserve v4.1-B immutable request revision guarantee for each retry attempt.
             if (request.updatedAt.getTime() !== step.requestUpdatedAt.getTime() || request.method !== step.method)
               throw Object.assign(Error('Request changed after queueing'), { code: 'REQUEST_CHANGED' });
-            return executeSavedRequest(run.userId, request.project.workspaceId, request.projectId, request.id, {
-              values: runtimeValues,
-              extractRules: Array.isArray(step.extractRules) ? step.extractRules : [],
-              urlTemplate: step.urlTemplate,
-            });
+            // Slot acquisition never sends the request. A queue timeout can safely
+            // retry without replaying non-idempotent POST/DELETE requests.
+            for (;;) {
+              if (await isCancelled()) throw Object.assign(new Error('WORKFLOW_CANCELLED'), { code: 'WORKFLOW_CANCELLED' });
+              try {
+                return await executeSavedRequest(run.userId, request.project.workspaceId, request.projectId, request.id, {
+                  values: runtimeValues,
+                  extractRules: Array.isArray(step.extractRules) ? step.extractRules : [],
+                  urlTemplate: step.urlTemplate,
+                  expectedUpdatedAt: step.requestUpdatedAt.getTime(),
+                  expectedMethod: step.method,
+                  backgroundSlot: { shouldCancel: isCancelled },
+                });
+              } catch (error) {
+                if (error?.code !== 'EXECUTION_QUEUE_TIMEOUT') throw error;
+                // Capacity is still unavailable. Requeue rather than recording
+                // an API execution failure or losing the workflow state.
+              }
+            }
           },
           onAttempt: async entries => {
             await prisma.testRunStep.update({ where: { id: step.id }, data: { attempts: entries.length, retryLog: entries } });
