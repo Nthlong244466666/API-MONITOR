@@ -1,4 +1,5 @@
 import { prisma } from '../lib/prisma.js';
+import { withSerializableTransaction } from '../lib/transaction.js';
 import { HttpError } from '../utils/HttpError.js';
 import { parseMockUrl, chooseEndpoint, renderTemplate, normalizeRequest, mockUrl, generatedSamplePath } from '../lib/mockEngine.js';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -17,9 +18,11 @@ export async function listServers(userId) {
   return prisma.mockServer.findMany({where:{userId},orderBy:[{updatedAt:'desc'},{id:'desc'}],select:serverSelect,take:30});
 }
 export async function createServer(userId,data) {
-  const count=await prisma.mockServer.count({where:{userId}});
-  if(count>=20)throw new HttpError(409,'MOCK_LIMIT','Đã đạt giới hạn 20 Mock Server.');
-  return prisma.mockServer.create({data:{userId,name:data.name,description:data.description||''},select:serverSelect});
+  return withSerializableTransaction(async tx => {
+    const count=await tx.mockServer.count({where:{userId}});
+    if(count>=20)throw new HttpError(409,'MOCK_LIMIT','Đã đạt giới hạn 20 Mock Server.');
+    return tx.mockServer.create({data:{userId,name:data.name,description:data.description||''},select:serverSelect});
+  });
 }
 export async function patchServer(userId,id,data) {
   await getServer(userId,id);
@@ -46,9 +49,11 @@ export async function saveEndpoint(userId,serverId,data,endpointId=null) {
     if(!updated.count)throw new HttpError(404,'MOCK_ENDPOINT_NOT_FOUND','Không tìm thấy Mock Endpoint.');
     return prisma.mockEndpoint.findFirst({where:{id:endpointId,serverId},select:endpointSelect});
   }
-  const count=await prisma.mockEndpoint.count({where:{serverId}});
-  if(count>=60)throw new HttpError(409,'MOCK_ENDPOINT_LIMIT','Một Mock Server chỉ có tối đa 60 Endpoint.');
-  return prisma.mockEndpoint.create({data:{serverId,...data},select:endpointSelect});
+  return withSerializableTransaction(async tx => {
+    const count=await tx.mockEndpoint.count({where:{serverId}});
+    if(count>=60)throw new HttpError(409,'MOCK_ENDPOINT_LIMIT','Một Mock Server chỉ có tối đa 60 Endpoint.');
+    return tx.mockEndpoint.create({data:{serverId,...data},select:endpointSelect});
+  });
 }
 export async function deleteEndpoint(userId,serverId,endpointId) {
   await getServer(userId,serverId);

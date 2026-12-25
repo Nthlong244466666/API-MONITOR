@@ -1,0 +1,17 @@
+{
+  "version": "audit-bug03-patch-defaults-v1",
+  "baselineCommit": "3a8289b5f3c33386bfad8a2a25a66a68ea733422",
+  "installedAt": "2026-12-24T11:25:19.746Z",
+  "backup": "D:\\workspace\\Project API Monitor\\.api-monitor-backups\\audit-bug03-2026-12-24T11-25-17-483Z",
+  "sourceFiles": [
+    "backend/src/routes/environments.routes.js",
+    "backend/src/routes/testing.routes.js",
+    "backend/src/routes/scenarios.routes.js",
+    "backend/src/routes/mockServers.routes.js",
+    "backend/src/routes/contracts.routes.js"
+  ],
+  "createdFiles": [
+    "backend/src/lib/patchSchema.js",
+    "backend/test/bug03PatchSchema.test.js"
+  ]
+}

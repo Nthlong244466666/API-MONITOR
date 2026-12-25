@@ -1,4 +1,5 @@
 import { prisma } from '../lib/prisma.js';
+import { withSerializableTransaction } from '../lib/transaction.js';
 import { HttpError } from '../utils/HttpError.js';
 import { encryptVariable, decryptVariable, encryptionReady } from './environmentCrypto.js';
 
@@ -11,9 +12,11 @@ export async function listEnvironments(userId) {
   return { items: await prisma.apiEnvironment.findMany({ where: { userId }, orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }], select: view }), encryptionReady: encryptionReady() };
 }
 export async function createEnvironment(userId, data) {
-  const count = await prisma.apiEnvironment.count({ where: { userId } });
-  if (count >= 20) throw quota('ENVIRONMENT', 20);
-  try { return await prisma.apiEnvironment.create({ data: { userId, name: data.name, description: data.description ?? '' }, select: view }); }
+  try { return await withSerializableTransaction(async tx => {
+    const count = await tx.apiEnvironment.count({ where: { userId } });
+    if (count >= 20) throw quota('ENVIRONMENT', 20);
+    return tx.apiEnvironment.create({ data: { userId, name: data.name, description: data.description ?? '' }, select: view });
+  }); }
   catch (error) { if (error.code === 'P2002') throw new HttpError(409, 'ENVIRONMENT_EXISTS', 'Tên môi trường đã tồn tại.'); throw error; }
 }
 export async function updateEnvironment(userId, id, data) {
@@ -41,13 +44,15 @@ export async function listVariables(userId, environmentId) {
 }
 export async function upsertVariable(userId, environmentId, data) {
   if (!encryptionReady()) throw new HttpError(503, 'ENV_KEY_MISSING', 'Cần cấu hình khóa mã hóa biến môi trường trên backend.');
-  const env = await prisma.apiEnvironment.findFirst({ where: isOwner(userId, environmentId), select: { id: true } });
-  if (!env) throw notFound();
-  const exists = await prisma.apiEnvironmentVariable.findUnique({ where: { environmentId_name: { environmentId, name: data.name } }, select: { id: true } });
-  if (!exists && await prisma.apiEnvironmentVariable.count({ where: { environmentId } }) >= 50) throw quota('VARIABLE', 50);
   const encryptedValue = encryptVariable(data.value);
-  await prisma.apiEnvironmentVariable.upsert({ where: { environmentId_name: { environmentId, name: data.name } }, create: { environmentId, name: data.name, encryptedValue, isSecret: data.isSecret }, update: { encryptedValue, isSecret: data.isSecret } });
-  return { name: data.name, isSecret: data.isSecret, configured: true };
+  return withSerializableTransaction(async tx => {
+    const env = await tx.apiEnvironment.findFirst({ where: isOwner(userId, environmentId), select: { id: true } });
+    if (!env) throw notFound();
+    const exists = await tx.apiEnvironmentVariable.findUnique({ where: { environmentId_name: { environmentId, name: data.name } }, select: { id: true } });
+    if (!exists && await tx.apiEnvironmentVariable.count({ where: { environmentId } }) >= 50) throw quota('VARIABLE', 50);
+    await tx.apiEnvironmentVariable.upsert({ where: { environmentId_name: { environmentId, name: data.name } }, create: { environmentId, name: data.name, encryptedValue, isSecret: data.isSecret }, update: { encryptedValue, isSecret: data.isSecret } });
+    return { name: data.name, isSecret: data.isSecret, configured: true };
+  });
 }
 export async function removeVariable(userId, environmentId, name) {
   const env = await prisma.apiEnvironment.findFirst({ where: isOwner(userId, environmentId), select: { id: true } });

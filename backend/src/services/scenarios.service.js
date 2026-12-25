@@ -1,4 +1,6 @@
 // API_MONITOR_V45_SCENARIO_SERVICE. Reuses TestCollection & TestRun; no second HTTP executor.
+import { projectOwnerScope } from '../lib/ownershipScopes.js';
+import { geminiFetch } from '../lib/geminiClient.js';
 import { randomUUID } from 'node:crypto';
 import { prisma } from '../lib/prisma.js';
 import { HttpError } from '../utils/HttpError.js';
@@ -8,7 +10,6 @@ import { validateWorkflowMethod } from './workflowPolicy.js';
 import {normalizeRows,normalizeSteps,classifyScenarioSteps,baselineDiff,flakyCandidates,signature,stepSnapshot} from '../lib/scenarioRules.js';
 const err=(status,code,msg)=>new HttpError(status,code,msg);
 const notFound=()=>err(404,'SCENARIO_NOT_FOUND','Không tìm thấy Scenario hoặc không có quyền truy cập.');
-const userProject=userId=>({workspace:{is:{ownerId:userId}}});
 const RUNNING=['PENDING','RUNNING'];const FINAL=['PASSED','FAILED','CANCELLED'];
 const safeStep={id:true,position:true,requestId:true,extractRules:true,urlTemplate:true,workflowPolicy:true};
 const safeScenario={id:true,userId:true,projectId:true,collectionId:true,name:true,description:true,stepsMeta:true,rowCount:true,baselineId:true,createdAt:true,updatedAt:true};
@@ -22,7 +23,7 @@ function cleanSteps(steps){
 }
 async function ownScenario(userId,id){const s=await prisma.testScenario.findFirst({where:{id,userId},select:{...safeScenario,datasetCipher:true,collection:{select:{steps:{orderBy:{position:'asc'},select:safeStep}}}}});if(!s)throw notFound();return s;}
 async function validateScenarioInput(userId,projectId,steps,checkPolicy=true){
- const project=await prisma.project.findFirst({where:{id:projectId,...userProject(userId)},select:{id:true}});if(!project)throw notFound();
+ const project=await prisma.project.findFirst({where:{id:projectId,...projectOwnerScope(userId)},select:{id:true}});if(!project)throw notFound();
  const ids=[...new Set(steps.map(s=>s.requestId).filter(Boolean))];
  const requests=await prisma.apiRequest.findMany({where:{id:{in:ids},projectId},select:{id:true,method:true}});
  if(requests.length!==ids.length)throw err(404,'REQUEST_NOT_FOUND','Một số Request không thuộc Project đã chọn.');
@@ -55,7 +56,7 @@ const asPublic=s=>{
  return{...Object.fromEntries(Object.entries(s).filter(([k])=>!['datasetCipher','collection'].includes(k))),steps,isDraft,dataRows:decodeRows(s.datasetCipher)};
 };
 export async function listScenarios(userId,projectId){
- const project=await prisma.project.findFirst({where:{id:projectId,...userProject(userId)},select:{id:true}});if(!project)throw notFound();
+ const project=await prisma.project.findFirst({where:{id:projectId,...projectOwnerScope(userId)},select:{id:true}});if(!project)throw notFound();
  return prisma.testScenario.findMany({where:{userId,projectId},orderBy:{updatedAt:'desc'},select:{...safeScenario,_count:{select:{runs:true}}},take:50});
 }
 export async function getScenario(userId,id){return asPublic(await ownScenario(userId,id));}
@@ -178,7 +179,7 @@ const lastAiUse=new Map();
 export async function generateScenarioAi(userId,projectId,description){
  if(typeof description!=='string'||description.trim().length<10||description.length>600)throw err(400,'INVALID_PROMPT','Nhập mô tả từ 10 đến 600 ký tự.');
  if(/(?:bearer\s+\S+|password\s*[:=]|token\s*[:=]|api.?key\s*[:=]|sk-[\w-]{12,})/i.test(description))throw err(400,'SENSITIVE_INPUT','Không nhập token, API key hoặc mật khẩu.');
- const project=await prisma.project.findFirst({where:{id:projectId,...userProject(userId)},select:{id:true}});if(!project)throw notFound();
+ const project=await prisma.project.findFirst({where:{id:projectId,...projectOwnerScope(userId)},select:{id:true}});if(!project)throw notFound();
  const requests=await prisma.apiRequest.findMany({where:{projectId},select:{id:true,name:true,method:true},take:30,orderBy:{createdAt:'asc'}});if(!requests.length)throw err(400,'NO_REQUESTS','Project chưa có API Requests.');
  const key=process.env.GEMINI_API_KEY?.trim();if(!key)throw err(424,'AI_NOT_CONFIGURED','Chưa cấu hình AI. Có thể tạo Scenario thủ công.');
  const now=Date.now(),last=lastAiUse.get(userId)||0;if(now-last<20000)throw err(429,'AI_COOLDOWN','Vui lòng thử lại sau ít nhất 20 giây.');
@@ -186,7 +187,7 @@ export async function generateScenarioAi(userId,projectId,description){
  lastAiUse.set(userId,now);
  const model=process.env.GEMINI_MODEL?.trim()||'gemini-2.5-flash';if(!/^[A-Za-z0-9][\w.-]{0,99}$/.test(model))throw err(424,'AI_NOT_CONFIGURED','Tên model không hợp lệ.');
  const methods=requests.map((x,i)=>({index:i,method:x.method}));let answer;
- try{answer=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({systemInstruction:{parts:[{text:'Suggest ordered test scenario step phases from anonymous HTTP methods only. Respond JSON object {steps:[{index:integer,phase:"SETUP"|"TEST"|"TEARDOWN"}]}. 1 to 15 steps, at least one TEST. Prefer cleanup as TEARDOWN. Do not invent URLs, names, credentials, request bodies, assertions, or secret values. No code.'}]},contents:[{parts:[{text:JSON.stringify({methods,description})}]}],generationConfig:{responseMimeType:'application/json',temperature:0.2,maxOutputTokens:850}}),signal:AbortSignal.timeout(25000)});}catch{throw err(424,'AI_UNAVAILABLE','Không kết nối được AI.');}
+ try{answer=await geminiFetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({systemInstruction:{parts:[{text:'Suggest ordered test scenario step phases from anonymous HTTP methods only. Respond JSON object {steps:[{index:integer,phase:"SETUP"|"TEST"|"TEARDOWN"}]}. 1 to 15 steps, at least one TEST. Prefer cleanup as TEARDOWN. Do not invent URLs, names, credentials, request bodies, assertions, or secret values. No code.'}]},contents:[{parts:[{text:JSON.stringify({methods,description})}]}],generationConfig:{responseMimeType:'application/json',temperature:0.2,maxOutputTokens:850}}),signal:AbortSignal.timeout(25000)});}catch{throw err(424,'AI_UNAVAILABLE','Không kết nối được AI.');}
  if(!answer.ok)throw err(424,'AI_UNAVAILABLE','AI chưa khả dụng hoặc hết quota.');
  let data;try{const obj=await answer.json();data=JSON.parse(obj.candidates?.[0]?.content?.parts?.filter(p=>typeof p.text==='string').map(p=>p.text).join('')??'{}');}catch{throw err(424,'AI_INVALID','AI trả về cấu trúc không hợp lệ.');}
  const raw=Array.isArray(data.steps)?data.steps:[];if(raw.length<1||raw.length>15||raw.some(x=>!Number.isInteger(x.index)||x.index<0||x.index>=requests.length))throw err(424,'AI_INVALID','AI đề xuất chỉ số API không hợp lệ.');

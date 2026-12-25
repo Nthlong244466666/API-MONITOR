@@ -1,4 +1,6 @@
 // API Monitor v4.3 — reusable, opt-in Gemini assistance. Nothing is auto-applied.
+import { requestOwnerScope } from '../lib/ownershipScopes.js';
+import { geminiFetch, geminiErrorCode } from '../lib/geminiClient.js';
 import { prisma } from '../lib/prisma.js';
 import { HttpError } from '../utils/HttpError.js';
 import { aiWorkspaceJsonSchema,normalizeAiWorkspaceProposal,redactAiWorkspacePrompt } from '../lib/aiWorkspaceRules.js';
@@ -12,22 +14,21 @@ const modeInstructions={
  incidents:'Propose 1-4 safe incident investigation actions. Each configJson a JSON STRING {"action":"Kiểm tra nhật ký dịch vụ tại thời điểm gián đoạn."}. Ground all hypotheses in aggregated numeric metadata only, never claim to read server logs or code. Identify uncertainty.',
  reports:'Propose 1-4 improvements to testing based on measured aggregate results. Each configJson a JSON STRING {"action":"Bổ sung assertion cho nhóm kiểm thử có tỷ lệ lỗi cao."}. Distinguish measured metrics from hypotheses; no invented data.',
 };
-const ownedRequest=userId=>({project:{is:{workspace:{is:{ownerId:userId}}}}});
 async function contextFor(userId,mode,opts){
  if(mode==='testing'){
   if(!opts.requestIds?.length) throw new HttpError(400,'AI_REQUESTS_REQUIRED','Chọn ít nhất một API Request trong bảng đề xuất.');
-  const rows=await prisma.apiRequest.findMany({where:{id:{in:opts.requestIds},...ownedRequest(userId)},select:{id:true,method:true}});
+  const rows=await prisma.apiRequest.findMany({where:{id:{in:opts.requestIds},...requestOwnerScope(userId)},select:{id:true,method:true}});
   if(rows.length!==opts.requestIds.length)throw new HttpError(404,'REQUEST_NOT_FOUND','Một số API Request không khả dụng.');
   const map=new Map(rows.map(r=>[r.id,r.method]));const methods=opts.requestIds.map(id=>map.get(id));
   return {providerContext:{requests:methods.map((method,index)=>({index,method}))},meta:{methods,requestCount:methods.length}};
  }
  if(['assertions','monitors'].includes(mode)&&opts.requestId){
-  const row=await prisma.apiRequest.findFirst({where:{id:opts.requestId,...ownedRequest(userId)},select:{method:true,...(mode==='assertions'?{assertions:{select:{type:true},take:50}}:{})}});
+  const row=await prisma.apiRequest.findFirst({where:{id:opts.requestId,...requestOwnerScope(userId)},select:{method:true,...(mode==='assertions'?{assertions:{select:{type:true},take:50}}:{})}});
   if(!row)throw new HttpError(404,'REQUEST_NOT_FOUND','Không tìm thấy API Request.');
   return {providerContext:{method:row.method,...(mode==='assertions'?{existingAssertionCount:row.assertions?.length??0}:{})},meta:{}};
  }
  if(mode==='incidents'){
-  const where={monitor:{is:{request:{is:ownedRequest(userId)}}}};
+  const where={monitor:{is:{request:{is:requestOwnerScope(userId)}}}};
   if(opts.incidentId){
    const incident=await prisma.incident.findFirst({where:{id:opts.incidentId,...where},select:{status:true,reason:true,startedAt:true,monitor:{select:{id:true,requestId:true,status:true}}}});
    if(!incident)throw new HttpError(404,'INCIDENT_NOT_FOUND','Không tìm thấy sự cố.');
@@ -65,9 +66,9 @@ export async function generateAiWorkspace(userId,{mode,prompt,requestId,requestI
    generationConfig:{responseMimeType:'application/json',responseJsonSchema:aiWorkspaceJsonSchema,maxOutputTokens:3200,temperature:0.2},
   };
   let response;
-  try{response=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':apiKey},body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)});}
+  try{response=await geminiFetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':apiKey},body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)});}
   catch{throw new HttpError(424,'AI_PROVIDER_UNAVAILABLE','Không kết nối được Gemini. Các chức năng thủ công vẫn khả dụng.');}
-  if(!response.ok){const code=response.status===429?'AI_RATE_LIMITED':response.status===404?'AI_MODEL_UNAVAILABLE':[401,403].includes(response.status)?'AI_ACCESS_DENIED':'AI_PROVIDER_ERROR';throw new HttpError(response.status===429?429:424,code,'Gemini chưa khả dụng. Kiểm tra quota hoặc cấu hình AI.');}
+  if(!response.ok){const code=geminiErrorCode(response.status);throw new HttpError(response.status===429?429:424,code,'Gemini chưa khả dụng. Kiểm tra quota hoặc cấu hình AI.');}
   try{const data=await response.json();const output=data?.candidates?.[0]?.content?.parts?.filter(p=>typeof p.text==='string').map(p=>p.text).join('')??'';const validated=normalizeAiWorkspaceProposal(mode,JSON.parse(output),meta);return {model,...validated,notice:'Đây là đề xuất chưa được áp dụng. Xem và chỉnh sửa trước khi lưu.'};}
   catch{throw new HttpError(424,'AI_RESPONSE_INVALID','Đề xuất AI không đúng cấu trúc hoặc có dữ liệu không an toàn. Vui lòng thử lại.');}
  }finally{busy.delete(key);if(cooldown.size>3000)for(const [k,v] of cooldown)if(Date.now()-v>60000)cooldown.delete(k);}

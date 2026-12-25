@@ -157,6 +157,7 @@ model ApiRequest {
   project    Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
   assertions RequestAssertion[]
   executions RequestExecution[]
+  executionDailySummaries RequestExecutionDailySummary[]
   contractBinding ApiContractBinding?
   contractChecks ApiContractCheck[]
   monitors   Monitor[]
@@ -206,6 +207,7 @@ model RequestExecution {
   contractChecks ApiContractCheck[]
 
   @@index([requestId, executedAt])
+  @@index([executedAt])
   @@map("request_executions")
 }
 
@@ -231,6 +233,7 @@ model Monitor {
 
   request   ApiRequest     @relation(fields: [requestId], references: [id], onDelete: Cascade)
   checks    MonitorCheck[]
+  checkDailySummaries MonitorCheckDailySummary[]
   incidents Incident[]
 
   @@index([requestId])
@@ -255,6 +258,7 @@ model MonitorCheck {
   monitor Monitor @relation(fields: [monitorId], references: [id], onDelete: Cascade)
 
   @@index([monitorId, checkedAt])
+  @@index([checkedAt])
   @@map("monitor_checks")
 }
 
@@ -736,4 +740,28 @@ model TelegramBotCursor {
   id Int @id
   offset BigInt @default(0)
   @@map("telegram_bot_cursors")
+}
+
+// DEBT-06: summary rows archived from old detail records.
+model MonitorCheckDailySummary {
+  monitorId     String   @map("monitor_id") @db.Uuid
+  day           DateTime @db.Date
+  totalChecks   Int      @default(0) @map("total_checks")
+  passedChecks  Int      @default(0) @map("passed_checks")
+  latencyCount  Int      @default(0) @map("latency_count")
+  latencySumMs  BigInt   @default(0) @map("latency_sum_ms")
+  monitor       Monitor  @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+  @@id([monitorId, day])
+  @@map("monitor_check_daily_summaries")
+}
+model RequestExecutionDailySummary {
+  requestId        String     @map("request_id") @db.Uuid
+  day              DateTime   @db.Date
+  totalExecutions  Int        @default(0) @map("total_executions")
+  passedExecutions Int        @default(0) @map("passed_executions")
+  latencyCount     Int        @default(0) @map("latency_count")
+  latencySumMs     BigInt     @default(0) @map("latency_sum_ms")
+  request          ApiRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  @@id([requestId, day])
+  @@map("request_execution_daily_summaries")
 }

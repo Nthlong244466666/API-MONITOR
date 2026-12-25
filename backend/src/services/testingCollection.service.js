@@ -1,6 +1,7 @@
 // API_MONITOR_V45_SCENARIOS_REGRESSION
 // API_MONITOR_V41C_UX_DRAFT_FIX
 // API_MONITOR_V41C_WORKFLOW_RUNNER
+import { requestOwnerScope } from '../lib/ownershipScopes.js';
 import { prisma } from '../lib/prisma.js';
 import { HttpError } from '../utils/HttpError.js';
 import { MAX_COLLECTIONS, MAX_RUNS_PER_COLLECTION, MAX_STEPS, compareRuns, summarizeSteps } from './testingRules.js';
@@ -17,7 +18,7 @@ const selectRun = { id: true, collectionId: true, environmentId: true, status: t
 async function ensureRequests(userId, steps, tx = prisma) {
   const ids = steps.map(x => x.requestId);
   if (ids.length > MAX_STEPS || new Set(ids).size !== ids.length) throw new HttpError(400, 'INVALID_STEPS', 'Cần từ 1 đến 30 API khác nhau.');
-  const list = await tx.apiRequest.findMany({ where: { id: { in: ids }, project: { is: { workspace: { is: { ownerId: userId } } } } }, select: { id: true, name: true, method: true, updatedAt: true } });
+  const list = await tx.apiRequest.findMany({ where: { id: { in: ids }, ...requestOwnerScope(userId) }, select: { id: true, name: true, method: true, updatedAt: true } });
   if (list.length !== ids.length) throw new HttpError(404, 'REQUEST_NOT_FOUND', 'Một số API không thuộc tài khoản hoặc đã bị xóa.');
   const byId = new Map(list.map(x => [x.id,x]));
   for (const step of steps) {
@@ -38,7 +39,7 @@ export async function getCollection(userId, id) {
   const item = await prisma.testCollection.findFirst({ where: { id, ...owns(userId) }, select: selectCollection });
   if (!item) throw notFound();
   const ids = item.steps.map(step => step.requestId);
-  const requests = await prisma.apiRequest.findMany({ where: { id: { in: ids }, project: { is: { workspace: { is: { ownerId: userId } } } } }, select: { id: true, name: true, method: true } });
+  const requests = await prisma.apiRequest.findMany({ where: { id: { in: ids }, ...requestOwnerScope(userId) }, select: { id: true, name: true, method: true } });
   const names = new Map(requests.map(request => [request.id, request]));
   return { ...item, steps: item.steps.map(step => ({ ...step, name: names.get(step.requestId)?.name ?? 'API đã bị xóa', method: names.get(step.requestId)?.method ?? null })) };
 }

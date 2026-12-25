@@ -1,3 +1,4 @@
+import { geminiFetch, geminiErrorCode } from '../lib/geminiClient.js';
 import { diagnosisJsonSchema, normalizeDiagnosis } from '../lib/aiDiagnosis.js';
 
 const INSTRUCTIONS=[
@@ -23,10 +24,10 @@ export async function requestReportDiagnosis(context){
   generationConfig:{responseMimeType:'application/json',responseJsonSchema:diagnosisJsonSchema,maxOutputTokens:2048,temperature:.2},
  };
  let res;
- try {res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{
+ try {res=await geminiFetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{
   method:'POST',headers:{'x-goog-api-key':key,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(timeoutMs),
  });}catch{throw error('AI_PROVIDER_UNAVAILABLE');}
- if(!res.ok){if(res.status===429)throw error('AI_RATE_LIMITED');if([401,403].includes(res.status))throw error('AI_ACCESS_DENIED');if(res.status===404)throw error('AI_MODEL_UNAVAILABLE');throw error('AI_PROVIDER_ERROR');}
+ if(!res.ok)throw error(geminiErrorCode(res.status));
  let output;
  try {const json=await res.json();output=json?.candidates?.[0]?.content?.parts?.map(part=>part?.text||'').join('')||'';return {model,diagnosis:normalizeDiagnosis(JSON.parse(output))};}
  catch{throw error('AI_RESPONSE_INVALID');}

@@ -20,26 +20,44 @@ export async function cleanupAuthSessions() {
     },
   });
 
-  if (result.count > 0) {
-    console.log(
-      `[Session Cleanup] Removed ${result.count} sessions`
-    );
+  // Remove expired one-time OAuth attempts as well as login sessions.
+  // Never log state, code verifier or nonce.
+  const expiredOauth = await prisma.socialOauthAttempt.deleteMany({
+    where: { expiresAt: { lt: now } },
+  });
+
+  if (result.count > 0 || expiredOauth.count > 0) {
+    console.log(`[Session Cleanup] Removed ${result.count} sessions; ${expiredOauth.count} expired OAuth attempts`);
   }
 }
 
+let cleanupTimer = null;
+let cleanupInFlight = null;
+let stopping = false;
+
+async function runCleanup() {
+  if (stopping || cleanupInFlight) return;
+  const task = cleanupAuthSessions().then(async () => {
+    // Destructive history cleanup is strictly opt-in. Preserve login/OAuth cleanup.
+    if (process.env.HISTORY_RETENTION_ENABLED !== 'true') return;
+    const { cleanupOldHistory } = await import('./historyRetention.js');
+    const results = await cleanupOldHistory();
+    if (results.monitorChecks || results.requestExecutions)
+      console.log('[History Retention] summarized and removed', results.monitorChecks, 'checks;', results.requestExecutions, 'executions');
+  }).catch(error => console.error('[Session Cleanup]', error?.code ?? error?.message ?? 'ERROR'));
+  cleanupInFlight = task;
+  try { await task; } finally { if (cleanupInFlight === task) cleanupInFlight = null; }
+}
 export function startSessionCleanup() {
-  async function run() {
-    try {
-      await cleanupAuthSessions();
-    } catch (error) {
-      console.error("[Session Cleanup]", error);
-    }
-  }
-
-  void run();
-
-  const timer = setInterval(run, SIX_HOURS_MS);
-  timer.unref();
-
-  return () => clearInterval(timer);
+  if (cleanupTimer) return;
+  stopping = false;
+  cleanupTimer = setInterval(() => { void runCleanup(); }, SIX_HOURS_MS);
+  cleanupTimer.unref?.();
+  void runCleanup();
+}
+export async function stopSessionCleanup() {
+  stopping = true;
+  if (cleanupTimer) clearInterval(cleanupTimer);
+  cleanupTimer = null;
+  if (cleanupInFlight) await cleanupInFlight;
 }

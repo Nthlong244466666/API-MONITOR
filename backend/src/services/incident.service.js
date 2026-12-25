@@ -1,9 +1,7 @@
+import { incidentOwnerScope } from '../lib/ownershipScopes.js';
 import { prisma } from '../lib/prisma.js';
 import { HttpError } from '../utils/HttpError.js';
 
-const ownerScope = (userId) => ({
-  monitor: { is: { request: { is: { project: { is: { workspace: { is: { ownerId: userId } } } } } } } },
-});
 const safeSelect = {
   id: true, monitorId: true, status: true, reason: true,
   startedAt: true, resolvedAt: true,
@@ -12,7 +10,7 @@ const safeSelect = {
 const notFound = () => new HttpError(404, 'INCIDENT_NOT_FOUND', 'Incident not found');
 
 export async function listIncidents(userId, { status, monitorId, limit, cursor }) {
-  const where = { ...ownerScope(userId), ...(status ? { status } : {}), ...(monitorId ? { monitorId } : {}) };
+  const where = { ...incidentOwnerScope(userId), ...(status ? { status } : {}), ...(monitorId ? { monitorId } : {}) };
   if (cursor) {
     const allowed = await prisma.incident.findFirst({ where: { id: cursor, ...where }, select: { id: true } });
     if (!allowed) throw new HttpError(400, 'INVALID_CURSOR', 'Cursor is not valid for this incident list');
@@ -30,7 +28,7 @@ export async function listIncidents(userId, { status, monitorId, limit, cursor }
 }
 
 export async function getIncident(userId, incidentId) {
-  const record = await prisma.incident.findFirst({ where: { id: incidentId, ...ownerScope(userId) }, select: safeSelect });
+  const record = await prisma.incident.findFirst({ where: { id: incidentId, ...incidentOwnerScope(userId) }, select: safeSelect });
   if (!record) throw notFound();
   return record;
 }

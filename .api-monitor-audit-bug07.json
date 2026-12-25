@@ -1,0 +1,22 @@
+{
+  "version": "BUG07_v1",
+  "baselineCommit": "3a8289b5f3c33386bfad8a2a25a66a68ea733422",
+  "installedAt": "2026-12-24T15:47:48.785Z",
+  "backupRoot": "D:\\workspace\\_api_monitor_audit_backups\\BUG07_2026-12-24T15-47-45-810Z",
+  "files": [
+    {
+      "rel": "backend/src/middleware/error.middleware.js",
+      "backupFile": "D:\\workspace\\_api_monitor_audit_backups\\BUG07_2026-12-24T15-47-45-810Z\\backend\\src\\middleware\\error.middleware.js",
+      "originalSha256": "41b96be44ef5a774dce57eb3f081d745e5d79644ce25453a1fbc2967af0b665f",
+      "patchedSha256": "415f43ecd53da1fafec4d080fdd1da37680b35bb01d2950f67d9c48c45eac68f"
+    },
+    {
+      "rel": "backend/src/services/environment.service.js",
+      "backupFile": "D:\\workspace\\_api_monitor_audit_backups\\BUG07_2026-12-24T15-47-45-810Z\\backend\\src\\services\\environment.service.js",
+      "originalSha256": "15e3df130f310e6345ad64b54abc68a15ab019e56f165def88220f5a3c104488",
+      "patchedSha256": "cd018d5a465c81ee7b8289fe13249521e09a24c9952b9504f99517bcc140f53d"
+    }
+  ],
+  "testFile": "backend/test/bug07ErrorMapping.test.js",
+  "testSha256": "3eb9f858f019ccc68f5f1482c96527e95483366f53bcca4dd6383acad5960088"
+}

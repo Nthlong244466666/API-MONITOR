@@ -8,8 +8,8 @@ export function ownedRequestWhere(userId, workspaceId, projectId, requestId) {
     project: { is: { workspaceId, workspace: { is: { ownerId: userId } } } },
   };
 }
-export async function requireOwnedRequest(userId, workspaceId, projectId, requestId) {
-  const request = await prisma.apiRequest.findFirst({
+export async function requireOwnedRequest(userId, workspaceId, projectId, requestId, db = prisma) {
+  const request = await db.apiRequest.findFirst({
     where: ownedRequestWhere(userId, workspaceId, projectId, requestId),
     select: { id: true },
   });

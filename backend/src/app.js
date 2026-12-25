@@ -25,12 +25,9 @@ import aiWorkspaceRoutes from './routes/aiWorkspace.routes.js';
 import mockServersRoutes from './routes/mockServers.routes.js';
 import reportsRoutes from './routes/reports.routes.js';
 import environmentRoutes from './routes/environments.routes.js';
-import { startTestingWorker } from './jobs/testingRunner.js';
 import analyticsRoutes from './routes/analytics.routes.js';
 import pushRoutes from './routes/push.routes.js';
-import { startPushDeliveryWorker } from './jobs/pushDelivery.js';
 import { errorHandler } from './middleware/error.middleware.js';
-import { startSessionCleanup } from './jobs/sessionCleanup.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -65,7 +62,4 @@ if (process.env.NODE_ENV === 'development' && process.env.ENABLE_DEBUG_ROUTES ==
 }
 app.use((_req, res) => res.status(404).json({ success: false, error: { code: 'ROUTE_NOT_FOUND', message: 'API endpoint not found' } }));
 app.use(errorHandler);
-startSessionCleanup();
-void startTestingWorker().catch(error => console.error('[TEST WORKER INIT]', error?.code ?? error));
-startPushDeliveryWorker();
 export default app;

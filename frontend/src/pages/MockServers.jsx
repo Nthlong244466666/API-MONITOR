@@ -1,4 +1,6 @@
 // API_MONITOR_V42_ENDPOINT_COUNT_SYNC_NO_TOP_REFRESH
+import { controlClasses } from '../components/ui/controlStyles';
+import { methods, failureCodes, fresh, fromEndpoint, stamp, fmtEndpoint, formatError, parseJsonObject, isIntIn, samplePath, getUrl, tag } from '../lib/mockServerForm';
 import {useCallback,useEffect,useMemo,useState} from 'react';
 import {Link} from 'react-router';
 import {Plus,Save,Trash2,Play,RefreshCw,ServerCog,Sparkles,ExternalLink,Download,X} from 'lucide-react';
@@ -9,22 +11,9 @@ import {createMockServersApi,MOCK_BASE} from '../services/mockServersApi';
 import {createRequestApi,requestStudioPath} from '../services/requestApi';
 import {createWorkspaceProjectApi} from '../services/workspaceProjectApi';
 
-const control='w-full min-w-0 rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-brand';
-const button='inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-sm font-medium text-ink hover:bg-panel-hover disabled:cursor-not-allowed disabled:opacity-40';
-const primary='inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40';
-const methods=['GET','POST','PUT','PATCH','DELETE','HEAD','OPTIONS'];
-const failureCodes={TIMEOUT:'Timeout (hết thời gian)',NETWORK:'Network Error (lỗi mạng)'};
-const fresh=()=>({name:'',method:'GET',pathPattern:'/orders/:id',priority:'0',matchRules:[],requireState:'',setState:'',statusCode:'200',responseHeaders:'{}',responseBody:'{\n  "id": "{{params.id}}",\n  "status": "PAID"\n}',delayMs:'0',fault:'',isEnabled:true});
-const fromEndpoint=e=>({id:e.id,name:e.name,method:e.method,pathPattern:e.pathPattern,priority:String(e.priority),matchRules:(e.matchRules||[]).map(x=>({...x})),requireState:e.requireState||'',setState:e.setState||'',statusCode:String(e.statusCode),responseHeaders:JSON.stringify(e.responseHeaders??{},null,2),responseBody:JSON.stringify(e.responseBody??{},null,2),delayMs:String(e.delayMs),fault:e.fault||'',isEnabled:e.isEnabled});
-const stamp=s=>s?new Date(s).toLocaleString('vi-VN'):'—';
-const fmtEndpoint=e=>`${e.method} ${e.pathPattern}`;
-const formatError=e=>e?.message||'Có lỗi xảy ra. Vui lòng thử lại.';
-function parseJsonObject(raw,label){let parsed;try{parsed=JSON.parse(raw);}catch{throw Error(`${label}: JSON không hợp lệ.`);}if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw Error(`${label}: nhập một JSON object.`);return parsed;}
-function isIntIn(value,min,max){return /^\d+$/.test(String(value).trim())&&Number(value)>=min&&Number(value)<=max;}
-function samplePath(path){return path.replace(/:([A-Za-z_][A-Za-z0-9_]*)/g,'1');}
-const getUrl=(id,path)=>`${MOCK_BASE}/${id}${samplePath(path)}`;
-const tag=(status)=>status===null?'—':status>=200&&status<300?'text-emerald-400':status>=400?'text-down':'text-warning';
-
+const control=controlClasses.mock.input;
+const button=controlClasses.mock.button;
+const primary=controlClasses.mock.primary;
 export default function MockServers(){
   const {apiFetch}=useAuth();
   const api=useMemo(()=>createMockServersApi(apiFetch),[apiFetch]);

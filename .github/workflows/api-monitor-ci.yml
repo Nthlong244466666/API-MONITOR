@@ -1,0 +1,61 @@
+name: API Monitor CI
+on:
+  push:
+    branches: [main, feature/testing-center-v4]
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_local_only
+          POSTGRES_DB: api_monitor_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d api_monitor_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:ci_local_only@localhost:5432/api_monitor_test
+      TEST_DATABASE_URL: postgresql://postgres:ci_local_only@localhost:5432/api_monitor_test
+      API_MONITOR_SECRETS_KEY: 0000000000000000000000000000000000000000000000000000000000000000
+      ENVIRONMENT_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      JWT_SECRET: ci-local-only-jwt-secret-with-at-least-32-chars
+      NODE_ENV: test
+      HISTORY_RETENTION_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - name: Backend dependencies
+        run: npm ci
+        working-directory: backend
+      - name: Prisma validate and generate
+        run: |
+          npx prisma validate --config prisma7.config.ts
+          npx prisma generate --config prisma7.config.ts
+        working-directory: backend
+      - name: Deploy migrations to isolated CI database
+        run: npx prisma migrate deploy --config prisma7.config.ts
+        working-directory: backend
+      - name: Backend tests
+        run: npm run test:ci
+        working-directory: backend
+      - name: Frontend dependencies
+        run: npm ci
+        working-directory: frontend
+      - name: Frontend Node tests
+        run: node --test $(find test -type f -name '*.test.js' | sort)
+        working-directory: frontend
+      - name: Frontend build
+        run: npm run build
+        working-directory: frontend

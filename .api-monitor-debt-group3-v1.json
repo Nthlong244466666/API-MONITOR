@@ -1,0 +1,47 @@
+{
+  "name": "DEBT_GROUP3_V1",
+  "backup": "D:\\workspace\\_api_monitor_audit_backups\\DEBT_GROUP3_20261225053819_4c3bd1c3",
+  "before": {
+    "backend/package.json": "1b5bf6b985bd282ff1227600dc2bcc2a6ba70c7caf94d4c43e2b687956b42d97",
+    "backend/prisma/schema.prisma": "cb55998982bfa48c86ecad131c1b67f4ac159ce210bbe81613482a555b887861",
+    "backend/src/jobs/sessionCleanup.js": "67cd4f2ef72088b504adbc898db3ae3de41835d981cfd3f9229edf3e868dadf4",
+    "backend/src/services/monitor.service.js": "ebfe8ec28cbe94a37e515a96b157e284f34d6085f59565d71a5aca3ec8ed18d5"
+  },
+  "patched": {
+    "backend/package.json": "8f65a3221a040cba06d220af3ab067585bdad954f951ca59d15e838e76f1d858",
+    "backend/prisma/schema.prisma": "0ec947f97bf32b8dd675e1669cc93fa3702eec462cf3974ac21ce84792254667",
+    "backend/src/jobs/sessionCleanup.js": "c4c3eaafbe999b8a5266dfff14fa509f7d6278722d316e3f457b8c36bb91c26a",
+    "backend/src/services/monitor.service.js": "bba9ec70d1e0cbf0f2fd8fad3f287a673920f1cd928252065d7ddd0ce8b65355",
+    "backend/src/jobs/historyRetention.js": "989d9a58c5917bb781d3086e0107821421c3d7e532335eed8df4b8cdf4ed1e94",
+    "backend/scripts/history-retention-preview.mjs": "fe142932bc45f9b3691c0cf4609a136fb6b46c411cb622f259e4fbbd1371d7a6",
+    "backend/scripts/test-all.mjs": "fccc9d1e03ec44d8a0fae575b3627a19952d6511714753d158a954e6e210f35d",
+    "backend/test/debtGroup3Retention.test.js": "77e9703759a52b01ec4821c6c3b71965be2e065b15260fea1f45b356b8216b30",
+    "frontend/test/debtGroup3UiSmoke.test.js": "db38c76258627579d68bd5e3201cb126147b7d67133b1d451d305093f61961ef",
+    "backend/prisma/migrations/20261225010000_history_daily_summaries/migration.sql": "66ae62c30dc6f98b33131ac2274c9c8b6c7e6ddb386835df9fd45cc9765cc699",
+    ".github/workflows/api-monitor-ci.yml": "a89979664012d855962d9958272a1853b772c0d29f1fa0e67490553e38519dc8"
+  },
+  "created": [
+    "backend/src/jobs/historyRetention.js",
+    "backend/scripts/history-retention-preview.mjs",
+    "backend/scripts/test-all.mjs",
+    "backend/test/debtGroup3Retention.test.js",
+    "frontend/test/debtGroup3UiSmoke.test.js",
+    "backend/prisma/migrations/20261225010000_history_daily_summaries/migration.sql",
+    ".github/workflows/api-monitor-ci.yml"
+  ],
+  "files": [
+    "backend/package.json",
+    "backend/prisma/schema.prisma",
+    "backend/src/jobs/sessionCleanup.js",
+    "backend/src/services/monitor.service.js",
+    "backend/src/jobs/historyRetention.js",
+    "backend/scripts/history-retention-preview.mjs",
+    "backend/scripts/test-all.mjs",
+    "backend/test/debtGroup3Retention.test.js",
+    "frontend/test/debtGroup3UiSmoke.test.js",
+    "backend/prisma/migrations/20261225010000_history_daily_summaries/migration.sql",
+    ".github/workflows/api-monitor-ci.yml"
+  ],
+  "dbMigration": "20261225010000_history_daily_summaries",
+  "dbMigrationAutomaticallyApplied": false
+}

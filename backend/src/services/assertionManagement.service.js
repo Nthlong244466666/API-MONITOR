@@ -1,4 +1,5 @@
 import { prisma } from '../lib/prisma.js';
+import { withSerializableTransaction } from '../lib/transaction.js';
 import { Prisma } from '../../generated/prisma/client.ts';
 import { HttpError } from '../utils/HttpError.js';
 import { normalizeAssertion, mergedAssertion } from '../validators/assertion.validator.js';
@@ -15,12 +16,13 @@ export async function getAssertions(userId, workspaceId, projectId, requestId) {
 
 export async function addAssertion(userId, workspaceId, projectId, requestId, payload) {
   const data = normalizeAssertion(payload);
-  await requireOwnedRequest(userId, workspaceId, projectId, requestId);
-  // Limit excessive assertion evaluations per execution (best effort under concurrency).
-  const count = await prisma.requestAssertion.count({ where: { requestId } });
-  if (count >= 50) throw new HttpError(409, 'ASSERTION_LIMIT_REACHED', 'Maximum 50 assertions per request');
   try {
-    return await prisma.requestAssertion.create({ data: { requestId, ...data }, select });
+    return await withSerializableTransaction(async tx => {
+      await requireOwnedRequest(userId, workspaceId, projectId, requestId, tx);
+      const count = await tx.requestAssertion.count({ where: { requestId } });
+      if (count >= 50) throw new HttpError(409, 'ASSERTION_LIMIT_REACHED', 'Maximum 50 assertions per request');
+      return tx.requestAssertion.create({ data: { requestId, ...data }, select });
+    });
   } catch (error) {
     if (error?.code === 'P2003') throw new HttpError(404, 'REQUEST_NOT_FOUND', 'API request not found');
     throw error;

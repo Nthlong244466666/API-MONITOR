@@ -1,4 +1,6 @@
 // API_MONITOR_V45_SCENARIOS_UI. Test scenarios extend the existing Testing Center.
+import { controlClasses } from '../components/ui/controlStyles';
+import TriggerDialog from '../components/testing/TriggerDialog';
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {Link} from 'react-router';
 import {ArrowLeft,Plus,Trash2,Play,StopCircle,Save,Download,ArrowUp,ArrowDown,GitCompareArrows,ShieldCheck,Sparkles,Upload,AlertTriangle} from 'lucide-react';
@@ -11,9 +13,9 @@ import {createEnvironmentApi} from '../services/environmentApi';
 import {createTestingApi} from '../services/testingApi';
 import {parseScenarioCsv,parseScenarioRows} from '../services/scenarioData';
 import {normalizeAiPreview,applyAiPreview,phaseText} from '../lib/scenarioAiPreview';
-const btn='inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink transition hover:bg-panel-hover disabled:cursor-not-allowed disabled:opacity-40';
-const primary='inline-flex min-h-9 items-center justify-center gap-2 rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-white transition hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-40';
-const field='w-full min-w-0 rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-brand';
+const btn=controlClasses.scenarios.button;
+const primary=controlClasses.scenarios.primary;
+const field=controlClasses.scenarios.input;
 const small='text-xs text-muted';
 const states={PENDING:'Chờ chạy',STARTING:'Khởi tạo',RUNNING:'Đang chạy',PASSED:'PASS',FAILED:'FAIL',CANCELLED:'Đã hủy',SKIPPED:'Bỏ qua'};
 const date=x=>x?new Date(x).toLocaleString('vi-VN'):'—';
@@ -21,7 +23,6 @@ const initial=()=>({name:'',description:'',steps:[],dataText:''});
 const blankStep=()=>({key:`local-${Date.now()}-${Math.random().toString(36).slice(2)}`,requestId:'',phase:'TEST',urlTemplate:'',extractRules:[],workflowPolicy:null});
 const takePayload=d=>({name:d.name.trim(),description:d.description.trim(),steps:d.steps.map(s=>({requestId:s.requestId,phase:s.phase,urlTemplate:s.urlTemplate.trim()||null,extractRules:s.extractRules.map(x=>({name:x.name.trim(),path:x.path.trim()})),workflowPolicy:s.workflowPolicy??null})),dataRows:parseScenarioRows(d.dataText)});
 const safeFilename=x=>String(x||'scenario').replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,50);
-function TriggerDialog({title,message,confirmLabel='Xác nhận',danger=false,onConfirm,onCancel}){return <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)onCancel();}}><section role="dialog" aria-modal="true" aria-label={title} className="w-full max-w-md space-y-4 rounded-xl border border-line bg-panel p-5 shadow-xl"><h3 className="font-semibold text-ink">{title}</h3><p className="text-sm leading-6 text-muted">{message}</p><div className="flex justify-end gap-2"><button type="button" className={btn} onClick={onCancel}>Hủy</button><button type="button" className={danger?'rounded-lg bg-down px-4 py-2 text-sm font-semibold text-white':primary} onClick={onConfirm}>{confirmLabel}</button></div></section></div>}
 export default function Scenarios(){
  const {apiFetch}=useAuth();const api=useMemo(()=>createScenariosApi(apiFetch),[apiFetch]);
  const {workspaceApi,projectApi}=useMemo(()=>createWorkspaceProjectApi(apiFetch),[apiFetch]);

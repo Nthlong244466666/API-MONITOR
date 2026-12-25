@@ -5,6 +5,7 @@ import { isPermanentPushError, pushPayload, retryDelayMs } from '../lib/pushRule
 
 let running = false;
 let workerTimer = null;
+let stopping = false;
 function configure() {
   const { VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT } = process.env;
   if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY || !VAPID_SUBJECT) return false;
@@ -12,7 +13,7 @@ function configure() {
   return true;
 }
 export async function drainPushDeliveries() {
-  if (running) return;
+  if (running || stopping) return;
   running = true;
   try {
     const now = new Date();
@@ -28,6 +29,7 @@ export async function drainPushDeliveries() {
       select: { id: true },
     });
     for (const row of deliveries) {
+      if (stopping) break;
       const acquired = await prisma.pushDelivery.updateMany({
         where: { id: row.id, status: 'PENDING', nextAttemptAt: { lte: new Date() } },
         data: { status: 'PROCESSING', lockedAt: new Date() },
@@ -72,7 +74,17 @@ export function startPushDeliveryWorker() {
     if (!workerTimer) console.warn('[PUSH] Disabled: missing VAPID environment variables');
     return;
   }
+  stopping = false;
   workerTimer = setInterval(() => void drainPushDeliveries(), 10_000);
   workerTimer.unref?.();
   void drainPushDeliveries();
+}
+
+export async function stopPushDeliveryWorker() {
+  stopping = true;
+  if (workerTimer) clearInterval(workerTimer);
+  workerTimer = null;
+  // Allow an in-flight network call to finish, but bound shutdown time.
+  const until = Date.now() + 20_000;
+  while (running && Date.now() < until) await new Promise(resolve => setTimeout(resolve, 100));
 }

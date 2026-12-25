@@ -1,3 +1,4 @@
+import { monitorOwnerScope } from '../lib/ownershipScopes.js';
 import { prisma } from '../lib/prisma.js';
 import { HttpError } from '../utils/HttpError.js';
 import { analyzeRuns, publicRun, publicStep, publicCode, REPORT_SAMPLE_LIMIT, sanitizedAiContext, localInsights } from '../lib/reportAnalytics.js';
@@ -16,7 +17,7 @@ async function ensureCollection(userId,collectionId){
 async function monitorCorrelation(userId,requestIds,range){
  if(!requestIds.length)return {};
  const list=await prisma.monitor.findMany({
-  where:{requestId:{in:requestIds.slice(0,20)},request:{is:{project:{is:{workspace:{is:{ownerId:userId}}}}}}},
+  where:{requestId:{in:requestIds.slice(0,20)},...monitorOwnerScope(userId)},
   take:60,select:{id:true,requestId:true,status:true},
  });
  if(!list.length)return {};

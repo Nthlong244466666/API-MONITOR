@@ -5,6 +5,8 @@
 // API_MONITOR_V41C_UX_DRAFT_FIX
 // API_MONITOR_V41C_WORKFLOW_RUNNER
 // API_MONITOR_V41B_UX_FULL_AUDIT_V2
+import { controlClasses } from '../components/ui/controlStyles';
+import { statuses, stamp, INITIAL, workflowDraftMemory } from '../lib/testingCenterView';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 // API Monitor v4.1-B Unified UX Polish
@@ -22,13 +24,8 @@ import WorkflowStepSettings, { WorkflowPreview } from '../components/testing/Wor
 import ActionDialog from '../components/ui/ActionDialog';
 import { downloadReport, csvReport } from '../services/testingReport';
 
-const btn = 'inline-flex items-center justify-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink hover:bg-panel-hover disabled:cursor-not-allowed disabled:opacity-40';
-const input = 'w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink focus:border-brand';
-const statuses = { PENDING: 'Chờ chạy', RUNNING: 'Đang chạy', PASSED: 'Thành công', FAILED: 'Thất bại', SKIPPED: 'Bỏ qua', CANCELLED: 'Đã hủy' };
-const stamp = d => d ? new Date(d).toLocaleString('vi-VN') : '—';
-const INITIAL = { name: '', description: '', stopOnFailure: false, steps: [] };
-// Bản nháp chỉ giữ trong RAM của tab hiện tại, phân tách theo tài khoản. Không lưu token ra localStorage.
-const workflowDraftMemory = new Map();
+const btn = controlClasses.testing.button;
+const input = controlClasses.testing.input;
 export default function TestingCenter() {
   const [searchParams] = useSearchParams();
   const [quickVariableOpen, setQuickVariableOpen] = useState(false);

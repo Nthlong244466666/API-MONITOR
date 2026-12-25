@@ -1,3 +1,4 @@
+import { geminiFetch, geminiErrorCode } from '../lib/geminiClient.js';
 import { diagnosisJsonSchema, normalizeDiagnosis } from '../lib/aiDiagnosis.js';
 
 const makeError = (code) => Object.assign(new Error(code), { code });
@@ -38,7 +39,7 @@ export async function requestDiagnosis(context) {
 
   let response;
   try {
-    response = await fetch(url, {
+    response = await geminiFetch(url, {
       method: 'POST',
       headers: { 'x-goog-api-key': apiKey, 'Content-Type': 'application/json' },
       body: JSON.stringify(requestBody),
@@ -50,10 +51,7 @@ export async function requestDiagnosis(context) {
 
   if (!response.ok) {
     // Never forward raw upstream errors (they can expose sensitive diagnostics).
-    if (response.status === 429) throw makeError('AI_RATE_LIMITED');
-    if (response.status === 401 || response.status === 403) throw makeError('AI_ACCESS_DENIED');
-    if (response.status === 404) throw makeError('AI_MODEL_UNAVAILABLE');
-    throw makeError('AI_PROVIDER_ERROR');
+    throw makeError(geminiErrorCode(response.status));
   }
 
   let payload;

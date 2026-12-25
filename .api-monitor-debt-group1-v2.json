@@ -1,0 +1,48 @@
+{
+  "name": "DEBT_GROUP1_V2",
+  "backup": "D:\\workspace\\_api_monitor_audit_backups\\DEBT_GROUP1_20261224215057_c9d9d3c9",
+  "files": [
+    "backend/src/app.js",
+    "backend/src/server.js",
+    "backend/src/jobs/sessionCleanup.js",
+    "backend/src/jobs/pushDelivery.js",
+    "backend/src/services/monitor.service.js",
+    "backend/src/services/mockServers.service.js",
+    "backend/src/services/environment.service.js",
+    "backend/src/services/contract.service.js",
+    "backend/src/services/assertionManagement.service.js",
+    "backend/src/services/requestOwnership.service.js",
+    "backend/test/debtGroup1Safety.test.js",
+    "backend/test/debtGroup1Startup.test.js"
+  ],
+  "created": [
+    "backend/test/debtGroup1Safety.test.js",
+    "backend/test/debtGroup1Startup.test.js"
+  ],
+  "before": {
+    "backend/src/app.js": "a586a3ad1f23821e78100ae4ff1c4d24cb7bb4f79e5eba4c27f3fa24dbe8a7da",
+    "backend/src/server.js": "51914a52fccd209b4f40b1148256982cf2c209be6adb34d32fabb8eda603c200",
+    "backend/src/jobs/sessionCleanup.js": "9853572c65c3c0bee5b3ace2d1e3a1254d5a086cbff0fc526c3920ca31bd1e5a",
+    "backend/src/jobs/pushDelivery.js": "75b3c7a7c04d2c4f592b5fd3b977e31ea6f21b6845bf711c9b1c1871eb94108a",
+    "backend/src/services/monitor.service.js": "a8148f65cfaab489b08fa948ab7d697cf7589b66366b4ea1f4b1c82759e8bcfd",
+    "backend/src/services/mockServers.service.js": "090c6c4c34b96c13f77a395be4fb6340cf2f7ba0a7453e88d8042b58dbd862e3",
+    "backend/src/services/environment.service.js": "cd018d5a465c81ee7b8289fe13249521e09a24c9952b9504f99517bcc140f53d",
+    "backend/src/services/contract.service.js": "fd5010b207ee6539fb2fa6690f549c1897f70f32528b3e29b2762b8bddbd4c73",
+    "backend/src/services/assertionManagement.service.js": "9456979dc26c8de9d77f68c364e586c0ae15038f275d0a6e3a02e1b26328ab2a",
+    "backend/src/services/requestOwnership.service.js": "73d167fb633c1294f923ef868873be8f3a780cee81d5bfd37c769292dee2186c"
+  },
+  "patched": {
+    "backend/src/app.js": "5021a031b94abc1157ef3d93ce3628584a027efb23c5a87893dc34ebf7c3ec62",
+    "backend/src/server.js": "ea41d7c1c07255e0a534cf9bc20d9a2a899c5deffe37527954e8de5ee9ca2951",
+    "backend/src/jobs/sessionCleanup.js": "67cd4f2ef72088b504adbc898db3ae3de41835d981cfd3f9229edf3e868dadf4",
+    "backend/src/jobs/pushDelivery.js": "d03f034b37ce662dcb66406004bc07438c3e30acd2eb260eac0e385e8873e20a",
+    "backend/src/services/monitor.service.js": "ebfe8ec28cbe94a37e515a96b157e284f34d6085f59565d71a5aca3ec8ed18d5",
+    "backend/src/services/mockServers.service.js": "a319c8d60065bfafad2b0bf19de11ea581fda0e5868e7497783461fa74ffc295",
+    "backend/src/services/environment.service.js": "2600d298ca0ece8392f7397d6044e45ce89b306238c1a5beb36abb8812e28b84",
+    "backend/src/services/contract.service.js": "b91f8fc6e37094ac4a44c39c6df7bc8bb738aa045dd8e6287e7637a795d729b1",
+    "backend/src/services/assertionManagement.service.js": "460c3e0b7a404a1874ff68ed07d271cb4f910098d05c37c7c4224963d8bef4e6",
+    "backend/src/services/requestOwnership.service.js": "bfe5bee1eb20704805c22555077655eb860c4bdd2cf6aa34632a0f359a68f668",
+    "backend/test/debtGroup1Safety.test.js": "d97715e9b5bf8de85ee70c927dcd4dca9ca602471f2470dcd7dd59c98b3b1bb5",
+    "backend/test/debtGroup1Startup.test.js": "4846ccbea10db18a9f491b74ce1cd86d9d3754528ea492e5c856d978e7aff907"
+  }
+}

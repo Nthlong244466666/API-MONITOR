@@ -1,0 +1,41 @@
+{
+  "name": "MIN0104_V3",
+  "upgradedFrom": false,
+  "backup": "D:\\workspace\\_api_monitor_audit_backups\\MIN0104_V3_20261224191752_b5c9f72a",
+  "files": [
+    "backend/src/lib/openApiYaml.js",
+    "backend/src/services/workflowVariables.js",
+    "backend/src/services/workflowEngine.js",
+    "backend/src/lib/historyPublicView.js",
+    "backend/src/lib/reportAnalytics.js",
+    "frontend/src/services/apiClient.js",
+    "backend/src/lib/errorCodes.js",
+    "backend/test/min0104Regression.test.js",
+    "frontend/test/min04RefreshNetwork.test.js"
+  ],
+  "newFiles": [
+    "backend/src/lib/errorCodes.js",
+    "backend/test/min0104Regression.test.js",
+    "frontend/test/min04RefreshNetwork.test.js"
+  ],
+  "before": {
+    "backend/src/lib/openApiYaml.js": "0a694312e12fec62730277fbb66decce53e5c1d811359e9a877bbabebe525c32",
+    "backend/src/services/workflowVariables.js": "5dc33d73db3d062000c682614a904e5c5347744f18f9f15aa9b2a9b7e228c062",
+    "backend/src/services/workflowEngine.js": "4d554aca6dc9caf4187ad51f3dd97b2ec3992a7b04c550825721c5afdb0688d5",
+    "backend/src/lib/historyPublicView.js": "f8f81f3fdd84840c436ff806d88d6361d32bc4ebba3480ecff1893565e202b63",
+    "backend/src/lib/reportAnalytics.js": "a1786d3b30d3db9c9962f553a5afa50b64ee6c7d11d0412f4ff97d0536ba1639",
+    "frontend/src/services/apiClient.js": "131ed03752e3e3cd50771f810df5f88f80fdb44a4f62c69a7fc0dcaceac99f44"
+  },
+  "patched": {
+    "backend/src/lib/openApiYaml.js": "051d9dfe8349b0a483214012e027a6a152cf28ac5a825d036ca9447e45e6e0f8",
+    "backend/src/services/workflowVariables.js": "741bd3dddf6ed3c864b33670943a1ffd9569d0d400e12b5fe74a86c073084891",
+    "backend/src/services/workflowEngine.js": "a76d3a6fde6fe28b2f2ee9e939261da9f0a8db359d463d1a9259f1b7bb5fbd69",
+    "backend/src/lib/historyPublicView.js": "d3171183b118c3695544228b3b6a819ab183438bee9604d67300544500dd4464",
+    "backend/src/lib/reportAnalytics.js": "c38b5e0f78dd5362fe2c3c1dd8e54791d259a8e65f2461cec868c8275ed417b8",
+    "frontend/src/services/apiClient.js": "ecd1a861a0d30617539b939f04d551da383d87eb0f76549c26989a6c5d0b1f02",
+    "backend/src/lib/errorCodes.js": "112579961dddab932cd0b0d073f2142ef6e99d2028207c95f70c29e68bcf8e99",
+    "backend/test/min0104Regression.test.js": "f0af4b3516376055aa46c81479010b434449d407e68845e88dd22a9d9c2eb9af",
+    "frontend/test/min04RefreshNetwork.test.js": "12d38d7dfdacbe621c24f2ce9b03e63aa7d9cbca8462852facaeb0fb0e939692"
+  },
+  "installedAt": "2026-12-24T19:18:01.826Z"
+}

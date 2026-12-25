@@ -1,4 +1,5 @@
 // v4.2 opt-in Gemini mock blueprint generator. Proposals are never auto-saved.
+import { geminiFetch, geminiErrorCode } from '../lib/geminiClient.js';
 import { HttpError } from '../utils/HttpError.js';
 import { HTTP_METHODS, validatePathPattern } from '../lib/mockEngine.js';
 
@@ -46,12 +47,12 @@ export async function generateMockBlueprint(userId,description) {
   };
   let result;
   try {
-    result=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{
+    result=await geminiFetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{
       method:'POST',headers:{'x-goog-api-key':key,'Content-Type':'application/json'},
       body:JSON.stringify(payload),signal:AbortSignal.timeout(25000)});
   }catch{throw new HttpError(424,'AI_PROVIDER_UNAVAILABLE','Không kết nối được Gemini. Có thể tạo Mock thủ công.');}
   if(!result.ok) {
-    const code=result.status===429?'AI_RATE_LIMITED':result.status===404?'AI_MODEL_UNAVAILABLE':result.status===401||result.status===403?'AI_ACCESS_DENIED':'AI_PROVIDER_ERROR';
+    const code=geminiErrorCode(result.status);
     throw new HttpError(result.status===429?429:424,code,'Gemini tạm thời không khả dụng. Có thể tạo Mock thủ công.');
   }
   try {
