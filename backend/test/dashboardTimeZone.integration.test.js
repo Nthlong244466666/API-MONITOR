@@ -6,7 +6,7 @@ import { analyticsWindow } from '../src/lib/analyticsRules.js';
 // Opt-in ONLY. Requires a SEPARATE test database with the same migrations as the app.
 // All fixture writes happen inside an interactive transaction intentionally rolled back.
 const testUrl = process.env.TEST_DATABASE_URL;
-const zones = ['UTC', 'Asia/Saigon'];
+const zones = ['UTC', 'Asia/Ho_Chi_Minh'];
 const now = new Date('2026-12-25T06:28:00.000Z');
 const hour = 3600000;
 const day = 24 * hour;
@@ -87,7 +87,7 @@ test('Database safety guard: allow only isolated GitHub Actions CI equality', ()
   assert.doesNotThrow(() => assertTestDatabase(local, { DATABASE_URL: 'postgresql://postgres:ci@localhost:5432/api_monitor' }));
 });
 
-test('Dashboard uses real PostgreSQL with UTC and Asia/Saigon; fixture always rolls back',
+test('Dashboard uses real PostgreSQL with UTC and Asia/Ho_Chi_Minh; fixture always rolls back',
   { skip: !testUrl && 'Set TEST_DATABASE_URL to a separate migrated test database to enable' },
   async t => {
     assertTestDatabase(testUrl);
