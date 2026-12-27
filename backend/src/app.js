@@ -1,8 +1,3 @@
-// API_MONITOR_V45_SCENARIOS_REGRESSION
-// API_MONITOR_V44_CONTRACT_TESTING
-// API_MONITOR_V43_AI_WORKSPACE_ASSISTANT
-// API_MONITOR_V42_MOCK
-// API_MONITOR_V41D_ADVANCED_REPORTS
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import { configureTrustedProxy } from './lib/trustedProxy.js';
@@ -60,6 +55,10 @@ app.use('/api/v1/workspaces', workspaceRoutes);
 if (process.env.NODE_ENV === 'development' && process.env.ENABLE_DEBUG_ROUTES === 'true') {
   app.use('/api/v1/database', databaseRoutes);
 }
-app.use((_req, res) => res.status(404).json({ success: false, error: { code: 'ROUTE_NOT_FOUND', message: 'API endpoint not found' } }));
+app.use((_req, res) =>
+  res
+    .status(404)
+    .json({ success: false, error: { code: 'ROUTE_NOT_FOUND', message: 'API endpoint not found' } }),
+);
 app.use(errorHandler);
 export default app;

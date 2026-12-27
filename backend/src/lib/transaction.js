@@ -1,9 +1,8 @@
-
-import { prisma } from "./prisma.js";
-import { HttpError } from "../utils/HttpError.js";
+import { prisma } from './prisma.js';
+import { HttpError } from '../utils/HttpError.js';
 
 const MAX_RETRIES = 3;
-const RETRYABLE_CODES = new Set(["P2034", "40001", "40P01"]);
+const RETRYABLE_CODES = new Set(['P2034', '40001', '40P01']);
 
 // Prisma 7/adapter-pg can wrap PostgreSQL SQLSTATE beneath driverAdapterError.
 // Inspect only explicit error metadata; never match arbitrary error.message text.
@@ -14,8 +13,12 @@ export function isRetryableTransactionError(error) {
     const item = queue.shift();
     if (!item || typeof item !== 'object' || seen.has(item)) continue;
     seen.add(item);
-    if ([item.code, item.sqlState, item.sqlstate, item.originalCode]
-      .some(code => typeof code === 'string' && RETRYABLE_CODES.has(code))) return true;
+    if (
+      [item.code, item.sqlState, item.sqlstate, item.originalCode].some(
+        (code) => typeof code === 'string' && RETRYABLE_CODES.has(code),
+      )
+    )
+      return true;
     for (const key of ['meta', 'cause', 'driverAdapterError', 'originalError', 'innerError']) {
       if (item[key] && typeof item[key] === 'object') queue.push(item[key]);
     }
@@ -32,7 +35,7 @@ export async function withSerializableTransaction(callback) {
   for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
     try {
       return await prisma.$transaction(callback, {
-        isolationLevel: "Serializable",
+        isolationLevel: 'Serializable',
         maxWait: 5000,
         timeout: 10000,
       });
@@ -42,11 +45,7 @@ export async function withSerializableTransaction(callback) {
       }
 
       if (attempt === MAX_RETRIES) {
-        throw new HttpError(
-          409,
-          "TRANSACTION_CONFLICT",
-          "Concurrent operation detected. Please retry."
-        );
+        throw new HttpError(409, 'TRANSACTION_CONFLICT', 'Concurrent operation detected. Please retry.');
       }
 
       const waitMs = 20 * attempt + Math.random() * 30;
@@ -54,9 +53,5 @@ export async function withSerializableTransaction(callback) {
     }
   }
 
-  throw new HttpError(
-    409,
-    "TRANSACTION_CONFLICT",
-    "Transaction retry limit reached."
-  );
+  throw new HttpError(409, 'TRANSACTION_CONFLICT', 'Transaction retry limit reached.');
 }

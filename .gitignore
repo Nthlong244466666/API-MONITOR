@@ -11,3 +11,8 @@ generated/
 .api-monitor-v*-install.json
 .backup-*/
 *.backup-*
+
+# Temporary installer receipts and local backups (keep locally; do not commit)
+.api-monitor-*.json
+*.backup-before-*
+*.before-*.bak

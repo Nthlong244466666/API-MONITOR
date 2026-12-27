@@ -1,7 +1,7 @@
 const operators = {
-  EQ: (a,b) => JSON.stringify(a) === JSON.stringify(b),
-  LT: (a,b) => typeof a === 'number' && typeof b === 'number' && a < b,
-  LTE: (a,b) => typeof a === 'number' && typeof b === 'number' && a <= b,
+  EQ: (a, b) => JSON.stringify(a) === JSON.stringify(b),
+  LT: (a, b) => typeof a === 'number' && typeof b === 'number' && a < b,
+  LTE: (a, b) => typeof a === 'number' && typeof b === 'number' && a <= b,
 };
 
 function getAtPath(data, path) {
@@ -23,7 +23,12 @@ export function evaluateAssertions(assertions, result) {
   let json;
   let jsonValid = false;
   if (result.responseBody != null) {
-    try { json = JSON.parse(result.responseBody); jsonValid = true; } catch { /* no JSON */ }
+    try {
+      json = JSON.parse(result.responseBody);
+      jsonValid = true;
+    } catch {
+      /* no JSON */
+    }
   }
   const items = enabled.map((a) => {
     let actual = null;
@@ -48,9 +53,14 @@ export function evaluateAssertions(assertions, result) {
     } else reason = 'UNSUPPORTED_ASSERTION';
     // Never store actual values from JSON paths: they may be secrets.
     return {
-      id: a.id, type: a.type, operator: a.operator, target: a.target,
-      passed, actual: a.type === 'JSON' ? (passed ? '[MATCHED]' : '[REDACTED]') : actual,
-      expected: a.type === 'JSON' ? '[REDACTED]' : expected, reason,
+      id: a.id,
+      type: a.type,
+      operator: a.operator,
+      target: a.target,
+      passed,
+      actual: a.type === 'JSON' ? (passed ? '[MATCHED]' : '[REDACTED]') : actual,
+      expected: a.type === 'JSON' ? '[REDACTED]' : expected,
+      reason,
     };
   });
   const hasStatusAssertion = enabled.some((a) => a.type === 'STATUS');

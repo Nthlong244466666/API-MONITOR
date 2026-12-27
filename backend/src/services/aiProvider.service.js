@@ -55,13 +55,18 @@ export async function requestDiagnosis(context) {
   }
 
   let payload;
-  try { payload = await response.json(); }
-  catch { throw makeError('AI_RESPONSE_INVALID'); }
+  try {
+    payload = await response.json();
+  } catch {
+    throw makeError('AI_RESPONSE_INVALID');
+  }
 
   const candidate = payload?.candidates?.[0];
-  const outputText = candidate?.content?.parts
-    ?.filter((part) => typeof part?.text === 'string')
-    .map((part) => part.text).join('') ?? '';
+  const outputText =
+    candidate?.content?.parts
+      ?.filter((part) => typeof part?.text === 'string')
+      .map((part) => part.text)
+      .join('') ?? '';
   if (!outputText.trim()) throw makeError('AI_RESPONSE_INVALID');
   try {
     const diagnosis = normalizeDiagnosis(JSON.parse(outputText));

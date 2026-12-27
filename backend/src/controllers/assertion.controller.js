@@ -1,10 +1,28 @@
-import { validateRequestWorkspaceId, validateRequestProjectId, validateRequestId, validateRequestBody } from '../validators/request.validator.js';
-import { createAssertionSchema, patchAssertionSchema, validateAssertionId } from '../validators/assertion.validator.js';
-import { getAssertions, addAssertion, changeAssertion, deleteAssertion } from '../services/assertionManagement.service.js';
+import {
+  validateRequestWorkspaceId,
+  validateRequestProjectId,
+  validateRequestId,
+  validateRequestBody,
+} from '../validators/request.validator.js';
+import {
+  createAssertionSchema,
+  patchAssertionSchema,
+  validateAssertionId,
+} from '../validators/assertion.validator.js';
+import {
+  getAssertions,
+  addAssertion,
+  changeAssertion,
+  deleteAssertion,
+} from '../services/assertionManagement.service.js';
 
 function ctx(req) {
-  return [req.user.id, validateRequestWorkspaceId(req.params.workspaceId),
-    validateRequestProjectId(req.params.projectId), validateRequestId(req.params.requestId)];
+  return [
+    req.user.id,
+    validateRequestWorkspaceId(req.params.workspaceId),
+    validateRequestProjectId(req.params.projectId),
+    validateRequestId(req.params.requestId),
+  ];
 }
 function privateResponse(res, status, data) {
   res.setHeader('Cache-Control', 'no-store');

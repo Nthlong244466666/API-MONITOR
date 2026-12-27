@@ -1,8 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { assertSecretsConfigured, encryptedRequestFields, decryptField, publicUrl } from '../lib/secretsVault.js';
-import { prisma } from "../lib/prisma.js";
-import { HttpError } from "../utils/HttpError.js";
-import { toPublicRequest, toPublicRequests } from "../lib/requestPublicView.js";
+import {
+  assertSecretsConfigured,
+  encryptedRequestFields,
+  decryptField,
+  publicUrl,
+} from '../lib/secretsVault.js';
+import { prisma } from '../lib/prisma.js';
+import { HttpError } from '../utils/HttpError.js';
+import { toPublicRequest, toPublicRequests } from '../lib/requestPublicView.js';
 
 // Fail closed at startup rather than accidentally accepting unencrypted new writes.
 assertSecretsConfigured();
@@ -20,11 +25,11 @@ const requestSelect = {
 };
 
 function projectNotFound() {
-  return new HttpError(404, "PROJECT_NOT_FOUND", "Project not found");
+  return new HttpError(404, 'PROJECT_NOT_FOUND', 'Project not found');
 }
 
 function requestNotFound() {
-  return new HttpError(404, "REQUEST_NOT_FOUND", "API request not found");
+  return new HttpError(404, 'REQUEST_NOT_FOUND', 'API request not found');
 }
 
 function projectScope(userId, workspaceId) {
@@ -55,7 +60,7 @@ export async function listRequests(userId, workspaceId, projectId) {
 
   const requests = await prisma.apiRequest.findMany({
     where: requestScope(userId, workspaceId, projectId),
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     select: requestSelect,
   });
   return toPublicRequests(requests);
@@ -86,14 +91,17 @@ export async function createRequest(userId, workspaceId, projectId, data) {
     });
     const created = await prisma.apiRequest.create({
       data: {
-        id, projectId, name: data.name, method: data.method,
+        id,
+        projectId,
+        name: data.name,
+        method: data.method,
         ...protectedFields,
       },
       select: requestSelect,
     });
     return toPublicRequest(created);
   } catch (error) {
-    if (error?.code === "P2003") throw projectNotFound();
+    if (error?.code === 'P2003') throw projectNotFound();
     throw error;
   }
 }
@@ -138,19 +146,12 @@ export async function updateRequest(userId, workspaceId, projectId, requestId, d
   return getRequest(userId, workspaceId, projectId, requestId);
 }
 
-export async function deleteRequest(
-  userId,
-  workspaceId,
-  projectId,
-  requestId,
-  confirmName,
-  confirmCascade
-) {
+export async function deleteRequest(userId, workspaceId, projectId, requestId, confirmName, confirmCascade) {
   if (confirmCascade !== true) {
     throw new HttpError(
       400,
-      "CASCADE_CONFIRMATION_REQUIRED",
-      "You must explicitly confirm deletion of related data"
+      'CASCADE_CONFIRMATION_REQUIRED',
+      'You must explicitly confirm deletion of related data',
     );
   }
 
@@ -165,11 +166,7 @@ export async function deleteRequest(
   if (!request) throw requestNotFound();
 
   if (request.name !== confirmName) {
-    throw new HttpError(
-      400,
-      "CONFIRMATION_MISMATCH",
-      "API request name does not match"
-    );
+    throw new HttpError(400, 'CONFIRMATION_MISMATCH', 'API request name does not match');
   }
 
   // Prisma schema uses onDelete: Cascade. The database deletes dependent
@@ -183,11 +180,7 @@ export async function deleteRequest(
   });
 
   if (result.count !== 1) {
-    throw new HttpError(
-      409,
-      "REQUEST_CHANGED",
-      "API request changed. Please try again."
-    );
+    throw new HttpError(409, 'REQUEST_CHANGED', 'API request changed. Please try again.');
   }
 
   return { id: requestId, deleted: true };

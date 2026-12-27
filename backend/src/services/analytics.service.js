@@ -1,12 +1,18 @@
 import { prisma } from '../lib/prisma.js';
-import { analyticsWindow, percent, roundedOrNull, fillTimeBuckets, summarizeMonitorGroups } from '../lib/analyticsRules.js';
+import {
+  analyticsWindow,
+  percent,
+  roundedOrNull,
+  fillTimeBuckets,
+  summarizeMonitorGroups,
+} from '../lib/analyticsRules.js';
 
 // Restrict *every* query to the authenticated user's workspaces.
-const ownedMonitor = userId => ({
+const ownedMonitor = (userId) => ({
   request: { is: { project: { is: { workspace: { is: { ownerId: userId } } } } } },
 });
-const ownedCheck = userId => ({ monitor: { is: ownedMonitor(userId) } });
-const ownedIncident = userId => ({ monitor: { is: ownedMonitor(userId) } });
+const ownedCheck = (userId) => ({ monitor: { is: ownedMonitor(userId) } });
+const ownedIncident = (userId) => ({ monitor: { is: ownedMonitor(userId) } });
 
 export async function analyticsOverview(userId, range, db = prisma, now = new Date()) {
   const window = analyticsWindow(range, now);
@@ -15,25 +21,36 @@ export async function analyticsOverview(userId, range, db = prisma, now = new Da
 
   const [groups, checkAggregate, passed, openIncidents, newIncidents, resolvedInWindow] = await Promise.all([
     db.monitor.groupBy({ by: ['isEnabled', 'status'], where: ownedMonitor(userId), _count: { _all: true } }),
-    db.monitorCheck.aggregate({ where: windowChecks, _count: { _all: true }, _avg: { responseTimeMs: true } }),
+    db.monitorCheck.aggregate({
+      where: windowChecks,
+      _count: { _all: true },
+      _avg: { responseTimeMs: true },
+    }),
     db.monitorCheck.count({ where: { ...windowChecks, isSuccess: true } }),
     db.incident.count({ where: { ...ownedIncident(userId), status: 'OPEN' } }),
     db.incident.count({ where: windowIncidents }),
-    db.incident.count({ where: { ...ownedIncident(userId), resolvedAt: { gte: window.from, lte: window.to } } }),
+    db.incident.count({
+      where: { ...ownedIncident(userId), resolvedAt: { gte: window.from, lte: window.to } },
+    }),
   ]);
   const totalChecks = Number(checkAggregate._count._all);
   const passedChecks = Number(passed);
   return {
-    range: window.range, from: window.from.toISOString(), to: window.to.toISOString(),
+    range: window.range,
+    from: window.from.toISOString(),
+    to: window.to.toISOString(),
     monitors: summarizeMonitorGroups(groups),
     incidents: { open: openIncidents, openedInRange: newIncidents, resolvedInRange: resolvedInWindow },
     checks: {
-      total: totalChecks, passed: passedChecks, failed: totalChecks - passedChecks,
+      total: totalChecks,
+      passed: passedChecks,
+      failed: totalChecks - passedChecks,
       successRatePercent: percent(passedChecks, totalChecks),
       averageResponseTimeMs: roundedOrNull(checkAggregate._avg.responseTimeMs),
     },
     // Explicit semantics prevent a sampled success rate being mislabeled as a time-weighted SLA.
-    metricNote: 'successRatePercent is the percentage of successful MonitorChecks in the selected window, not a time-weighted uptime SLA.',
+    metricNote:
+      'successRatePercent is the percentage of successful MonitorChecks in the selected window, not a time-weighted uptime SLA.',
   };
 }
 
@@ -45,7 +62,7 @@ export async function analyticsTrends(userId, range, db = prisma, now = new Date
   const [checks, incidents] = await Promise.all([
     db.$queryRaw`
       SELECT
-        to_timestamp(floor(extract(epoch from mc.checked_at) / ${bucketSeconds}) * ${bucketSeconds}) AS bucket,
+        (floor(extract(epoch from mc.checked_at AT TIME ZONE current_setting('TimeZone')) / ${bucketSeconds}) * ${bucketSeconds} * 1000)::float8 AS bucket,
         count(*)::int AS "totalChecks",
         count(*) FILTER (WHERE mc.is_success = true)::int AS "passedChecks",
         round(avg(mc.response_time_ms))::int AS "averageResponseTimeMs"
@@ -60,7 +77,7 @@ export async function analyticsTrends(userId, range, db = prisma, now = new Date
     db.$queryRaw`
       SELECT bucket, sum(opened)::int AS "openedIncidents", sum(resolved)::int AS "resolvedIncidents"
       FROM (
-        SELECT to_timestamp(floor(extract(epoch from i.started_at) / ${bucketSeconds}) * ${bucketSeconds}) AS bucket,
+        SELECT (floor(extract(epoch from i.started_at AT TIME ZONE current_setting('TimeZone')) / ${bucketSeconds}) * ${bucketSeconds} * 1000)::float8 AS bucket,
                count(*)::int AS opened, 0::int AS resolved
         FROM incidents i
         JOIN monitors m ON m.id = i.monitor_id
@@ -70,7 +87,7 @@ export async function analyticsTrends(userId, range, db = prisma, now = new Date
         WHERE w.owner_id = ${userId}::uuid AND i.started_at >= ${from} AND i.started_at <= ${to}
         GROUP BY 1
         UNION ALL
-        SELECT to_timestamp(floor(extract(epoch from i.resolved_at) / ${bucketSeconds}) * ${bucketSeconds}) AS bucket,
+        SELECT (floor(extract(epoch from i.resolved_at AT TIME ZONE current_setting('TimeZone')) / ${bucketSeconds}) * ${bucketSeconds} * 1000)::float8 AS bucket,
                0::int AS opened, count(*)::int AS resolved
         FROM incidents i
         JOIN monitors m ON m.id = i.monitor_id
@@ -83,10 +100,13 @@ export async function analyticsTrends(userId, range, db = prisma, now = new Date
     `,
   ]);
   return {
-    range: window.range, from: from.toISOString(), to: to.toISOString(),
+    range: window.range,
+    from: from.toISOString(),
+    to: to.toISOString(),
     bucketSeconds,
     points: fillTimeBuckets(window, checks, incidents),
-    metricNote: 'Empty time buckets have null successRatePercent and null latency. Failed checks and errors may have null latency.',
+    metricNote:
+      'Empty time buckets have null successRatePercent and null latency. Failed checks and errors may have null latency.',
   };
 }
 
@@ -97,7 +117,12 @@ export async function analyticsRecentIncidents(userId, range, limit, db = prisma
     orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
     take: limit,
     select: {
-      id: true, monitorId: true, status: true, reason: true, startedAt: true, resolvedAt: true,
+      id: true,
+      monitorId: true,
+      status: true,
+      reason: true,
+      startedAt: true,
+      resolvedAt: true,
       monitor: { select: { id: true, name: true, status: true } },
     },
   });

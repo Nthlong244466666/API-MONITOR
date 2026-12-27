@@ -1,8 +1,7 @@
-// API_MONITOR_V43_AI_WORKSPACE_ASSISTANT
-import { Outlet } from "react-router";
-import Sidebar from "./Sidebar";
-import WorkspaceAiAssistant from "../ai/WorkspaceAiAssistant";
-import MobileNav from "./MobileNav";
+import { Outlet } from 'react-router';
+import Sidebar from './Sidebar';
+import WorkspaceAiAssistant from '../ai/WorkspaceAiAssistant';
+import MobileNav from './MobileNav';
 
 export default function AppLayout() {
   return (

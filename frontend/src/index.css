@@ -1,11 +1,10 @@
-
-@import "@fontsource-variable/inter";
-@import "tailwindcss";
+@import '@fontsource-variable/inter';
+@import 'tailwindcss';
 
 /* API Monitor - Design System v1.3 — Violet/Indigo Theme */
 @theme {
   /* Typography */
-  --font-sans: "Inter Variable", Inter, system-ui, sans-serif;
+  --font-sans: 'Inter Variable', Inter, system-ui, sans-serif;
 
   /* Background */
   --color-surface: #0b0d1c;
@@ -51,7 +50,6 @@ body {
   color: #fff;
 }
 
-
 /* Global Gradient UI v2 — shared visual layer across all protected tabs.
    No changes to business/status semantics or request execution logic. */
 :root {
@@ -67,16 +65,15 @@ body {
   --gradient-panel-soft: linear-gradient(
     135deg,
     rgba(47, 32, 75, 0.76),
-    rgba(21, 25, 49, 0.90) 55%,
+    rgba(21, 25, 49, 0.9) 55%,
     rgba(16, 22, 43, 0.95)
   );
 }
 
 body {
   background:
-    radial-gradient(ellipse 75% 65% at 7% -16%, rgba(188, 55, 180, .24), transparent 72%),
-    radial-gradient(ellipse 66% 55% at 100% 10%, rgba(103, 60, 215, .19), transparent 73%),
-    #090b17;
+    radial-gradient(ellipse 75% 65% at 7% -16%, rgba(188, 55, 180, 0.24), transparent 72%),
+    radial-gradient(ellipse 66% 55% at 100% 10%, rgba(103, 60, 215, 0.19), transparent 73%), #090b17;
 }
 
 .app-shell {
@@ -89,7 +86,7 @@ body {
     radial-gradient(ellipse 65% 32% at 93% 3%, var(--ambient-violet), transparent 90%),
     radial-gradient(ellipse 44% 27% at 4% 43%, var(--ambient-pink), transparent 94%),
     radial-gradient(ellipse 63% 34% at 74% 96%, var(--ambient-blue), transparent 94%),
-    linear-gradient(180deg, rgba(12, 12, 27, .94), rgba(10, 12, 26, .97));
+    linear-gradient(180deg, rgba(12, 12, 27, 0.94), rgba(10, 12, 26, 0.97));
   background-attachment: local;
 }
 
@@ -106,33 +103,35 @@ body {
 
 .app-main .rounded-2xl.border {
   box-shadow:
-    0 14px 38px rgba(2, 3, 16, .21),
-    inset 0 1px rgba(207, 181, 255, .055);
+    0 14px 38px rgba(2, 3, 16, 0.21),
+    inset 0 1px rgba(207, 181, 255, 0.055);
 }
 
 /* Cards from Dashboard and reusable UI primitives get the same subdued sheen. */
 .app-main .bg-gradient-to-br {
   box-shadow:
-    0 12px 30px rgba(4, 3, 18, .24),
-    inset 0 1px rgba(210, 172, 255, .065);
+    0 12px 30px rgba(4, 3, 18, 0.24),
+    inset 0 1px rgba(210, 172, 255, 0.065);
 }
 
 /* Inputs and secondary buttons retain dark contrast, with visible focus. */
 /* API_MONITOR_V43_THIN_PURPLE_FOCUS_FIX: một viền brand tím mảnh, không có outline/ring phụ. */
-.app-main :is(input:not([type="checkbox"]):not([type="radio"]), textarea, select):focus,
-.app-main :is(input:not([type="checkbox"]):not([type="radio"]), textarea, select):focus-visible {
+.app-main :is(input:not([type='checkbox']):not([type='radio']), textarea, select):focus,
+.app-main :is(input:not([type='checkbox']):not([type='radio']), textarea, select):focus-visible {
   outline: none !important;
   outline-offset: 0 !important;
   border-color: var(--color-brand) !important;
   box-shadow: none !important;
 }
 /* Ô tìm kiếm dùng focus-within trên khung: chỉ viền ngoài sáng tím 1px. */
-.app-main :is(label, div)[class*="focus-within:border-brand"]:focus-within {
+.app-main :is(label, div)[class*='focus-within:border-brand']:focus-within {
   border-color: var(--color-brand) !important;
   box-shadow: none !important;
 }
 /* Input bên trong khung focus-within không có thêm viền chồng lên. */
-.app-main :is(label, div)[class*="focus-within:border-brand"]:focus-within :is(input,textarea,select):focus {
+.app-main
+  :is(label, div)[class*='focus-within:border-brand']:focus-within
+  :is(input, textarea, select):focus {
   border-color: transparent !important;
 }
 
@@ -144,23 +143,20 @@ body {
 .app-shell > aside {
   background-image: linear-gradient(
     170deg,
-    rgba(27, 22, 51, .99),
-    rgba(18, 21, 43, .99) 53%,
-    rgba(24, 16, 44, .99)
+    rgba(27, 22, 51, 0.99),
+    rgba(18, 21, 43, 0.99) 53%,
+    rgba(24, 16, 44, 0.99)
   );
-  box-shadow: 10px 0 40px rgba(3, 4, 16, .14);
+  box-shadow: 10px 0 40px rgba(3, 4, 16, 0.14);
 }
 
-.app-shell > aside nav a[aria-current="page"] {
-  background-image: linear-gradient(
-    100deg,
-    rgba(142, 83, 244, .23),
-    rgba(213, 70, 184, .10)
-  );
+.app-shell > aside nav a[aria-current='page'] {
+  background-image: linear-gradient(100deg, rgba(142, 83, 244, 0.23), rgba(213, 70, 184, 0.1));
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .app-main, .app-shell > aside {
+  .app-main,
+  .app-shell > aside {
     scroll-behavior: auto;
   }
 }

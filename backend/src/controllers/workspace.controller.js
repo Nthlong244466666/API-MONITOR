@@ -1,11 +1,10 @@
-
 import {
   listWorkspaces,
   getWorkspace,
   createWorkspace,
   updateWorkspace,
   deleteWorkspace,
-} from "../services/workspace.service.js";
+} from '../services/workspace.service.js';
 
 import {
   createWorkspaceSchema,
@@ -13,7 +12,7 @@ import {
   deleteWorkspaceSchema,
   validateWorkspaceId,
   validateWorkspaceBody,
-} from "../validators/workspace.validator.js";
+} from '../validators/workspace.validator.js';
 
 export async function index(req, res) {
   const workspaces = await listWorkspaces(req.user.id);
@@ -35,10 +34,7 @@ export async function show(req, res) {
 }
 
 export async function store(req, res) {
-  const { name } = validateWorkspaceBody(
-    createWorkspaceSchema,
-    req.body ?? {}
-  );
+  const { name } = validateWorkspaceBody(createWorkspaceSchema, req.body ?? {});
 
   const workspace = await createWorkspace(req.user.id, name);
 
@@ -51,16 +47,9 @@ export async function store(req, res) {
 export async function update(req, res) {
   const id = validateWorkspaceId(req.params.id);
 
-  const { name } = validateWorkspaceBody(
-    updateWorkspaceSchema,
-    req.body ?? {}
-  );
+  const { name } = validateWorkspaceBody(updateWorkspaceSchema, req.body ?? {});
 
-  const workspace = await updateWorkspace(
-    req.user.id,
-    id,
-    name
-  );
+  const workspace = await updateWorkspace(req.user.id, id, name);
 
   return res.status(200).json({
     success: true,
@@ -71,16 +60,9 @@ export async function update(req, res) {
 export async function destroy(req, res) {
   const id = validateWorkspaceId(req.params.id);
 
-  const { confirmName } = validateWorkspaceBody(
-    deleteWorkspaceSchema,
-    req.body ?? {}
-  );
+  const { confirmName } = validateWorkspaceBody(deleteWorkspaceSchema, req.body ?? {});
 
-  const result = await deleteWorkspace(
-    req.user.id,
-    id,
-    confirmName
-  );
+  const result = await deleteWorkspace(req.user.id, id, confirmName);
 
   return res.status(200).json({
     success: true,

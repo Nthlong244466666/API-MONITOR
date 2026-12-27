@@ -11,13 +11,17 @@ export function patchSchemaWithoutDefaults(createSchema) {
   if (!createSchema?.shape || typeof createSchema.shape !== 'object') {
     throw new TypeError('Expected a Zod object schema');
   }
-  const patchShape = Object.fromEntries(Object.entries(createSchema.shape).map(([name, original]) => {
-    let field = original;
-    while (field instanceof z.ZodDefault) field = field.unwrap();
-    return [name, field.optional()];
-  }));
-  return z.object(patchShape).strict().refine(
-    value => Object.keys(value).length > 0,
-    { message: 'Cần cung cấp ít nhất một trường để cập nhật.' },
+  const patchShape = Object.fromEntries(
+    Object.entries(createSchema.shape).map(([name, original]) => {
+      let field = original;
+      while (field instanceof z.ZodDefault) field = field.unwrap();
+      return [name, field.optional()];
+    }),
   );
+  return z
+    .object(patchShape)
+    .strict()
+    .refine((value) => Object.keys(value).length > 0, {
+      message: 'Cần cung cấp ít nhất một trường để cập nhật.',
+    });
 }

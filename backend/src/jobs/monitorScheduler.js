@@ -27,17 +27,31 @@ export async function schedulerTick({ now = new Date(), onError = console.error 
       where: {
         isEnabled: true,
         nextCheckAt: { lte: now },
-        ...(saturatedOwners.length ? {
-          request: { is: { project: { is: { workspace: { is: {
-            ownerId: { notIn: saturatedOwners },
-          } } } } } },
-        } : {}),
+        ...(saturatedOwners.length
+          ? {
+              request: {
+                is: {
+                  project: {
+                    is: {
+                      workspace: {
+                        is: {
+                          ownerId: { notIn: saturatedOwners },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            }
+          : {}),
       },
       orderBy: [{ nextCheckAt: 'asc' }, { id: 'asc' }],
       // One account may own up to 20 monitors. Look far enough to see another.
       take: Math.max(slots * 20 + 20, 40),
       select: {
-        id: true, nextCheckAt: true, intervalSeconds: true,
+        id: true,
+        nextCheckAt: true,
+        intervalSeconds: true,
         request: { select: { project: { select: { workspace: { select: { ownerId: true } } } } } },
       },
     });
@@ -61,14 +75,19 @@ export async function schedulerTick({ now = new Date(), onError = console.error 
         .catch(async (error) => {
           // No network execution occurred if a capacity wait expired or was
           // aborted during shutdown. Restore this *specific* claimed due time.
-          if (['EXECUTION_QUEUE_TIMEOUT', 'WORKFLOW_CANCELLED', 'TRANSACTION_CONFLICT'].includes(error?.code)) {
+          if (
+            ['EXECUTION_QUEUE_TIMEOUT', 'WORKFLOW_CANCELLED', 'TRANSACTION_CONFLICT'].includes(error?.code)
+          ) {
             try {
               await prisma.monitor.updateMany({
                 where: { id: m.id, isEnabled: true, nextCheckAt: claimedNext },
                 data: { nextCheckAt: m.nextCheckAt },
               });
             } catch (restoreError) {
-              onError('Monitor due restore failed', { monitorId: m.id, code: restoreError?.code ?? 'UNEXPECTED' });
+              onError('Monitor due restore failed', {
+                monitorId: m.id,
+                code: restoreError?.code ?? 'UNEXPECTED',
+              });
             }
             return;
           }
@@ -94,7 +113,9 @@ export async function schedulerTick({ now = new Date(), onError = console.error 
 export function startMonitorScheduler({ onError = console.error } = {}) {
   if (timer) return;
   stopped = false;
-  timer = setInterval(() => { void schedulerTick({ onError }); }, POLL_MS);
+  timer = setInterval(() => {
+    void schedulerTick({ onError });
+  }, POLL_MS);
   timer.unref?.();
   void schedulerTick({ onError });
 }

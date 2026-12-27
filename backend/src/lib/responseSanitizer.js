@@ -3,9 +3,15 @@
 export const REDACTED_RESPONSE_BODY = '[Response body hidden for security]';
 
 const SAFE_MIME_TYPES = new Set([
-  'application/json', 'application/problem+json', 'application/xml',
-  'text/plain', 'text/html', 'text/xml', 'text/csv',
-  'application/octet-stream', 'application/pdf',
+  'application/json',
+  'application/problem+json',
+  'application/xml',
+  'text/plain',
+  'text/html',
+  'text/xml',
+  'text/csv',
+  'application/octet-stream',
+  'application/pdf',
 ]);
 
 export function sanitizeResponse(headers = {}, _rawBody = '') {

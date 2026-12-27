@@ -1,10 +1,9 @@
-
-const AUTH_BASE = "/api/v1/auth";
+const AUTH_BASE = '/api/v1/auth';
 
 export class ApiError extends Error {
   constructor(code, message, details, status) {
     super(message);
-    this.name = "ApiError";
+    this.name = 'ApiError';
     this.code = code;
     this.details = details;
     this.status = status;
@@ -19,41 +18,33 @@ export async function parseApiResponse(response) {
   try {
     body = await response.json();
   } catch {
-    throw new ApiError(
-      "BAD_RESPONSE",
-      "Server returned an invalid response.",
-      undefined,
-      response.status
-    );
+    throw new ApiError('BAD_RESPONSE', 'Server returned an invalid response.', undefined, response.status);
   }
 
   if (!response.ok || !body?.success) {
     throw new ApiError(
-      body?.error?.code ?? "REQUEST_FAILED",
-      body?.error?.message ?? "Request failed.",
+      body?.error?.code ?? 'REQUEST_FAILED',
+      body?.error?.message ?? 'Request failed.',
       body?.error?.details,
-      response.status
+      response.status,
     );
   }
 
   return body.data;
 }
 
-export async function authRequest(
-  path,
-  { method = "POST", body, headers = {}, signal } = {}
-) {
+export async function authRequest(path, { method = 'POST', body, headers = {}, signal } = {}) {
   let response;
 
   try {
     response = await fetch(`${AUTH_BASE}${path}`, {
       method,
-      credentials: "same-origin",
+      credentials: 'same-origin',
       signal,
       headers: {
-        "X-API-Monitor-Client": "web",
+        'X-API-Monitor-Client': 'web',
         ...(body !== undefined && {
-          "Content-Type": "application/json",
+          'Content-Type': 'application/json',
         }),
         ...headers,
       },
@@ -62,12 +53,9 @@ export async function authRequest(
       }),
     });
   } catch (error) {
-    if (error?.name === "AbortError") throw error;
+    if (error?.name === 'AbortError') throw error;
 
-    throw new ApiError(
-      "NETWORK_ERROR",
-      "Cannot connect to the server."
-    );
+    throw new ApiError('NETWORK_ERROR', 'Cannot connect to the server.');
   }
 
   return parseApiResponse(response);
@@ -75,14 +63,14 @@ export async function authRequest(
 
 export const authService = {
   register(data) {
-    return authRequest("/register", { body: data });
+    return authRequest('/register', { body: data });
   },
 
   login(data) {
-    return authRequest("/login", { body: data });
+    return authRequest('/login', { body: data });
   },
 
   logout() {
-    return authRequest("/logout");
+    return authRequest('/logout');
   },
 };

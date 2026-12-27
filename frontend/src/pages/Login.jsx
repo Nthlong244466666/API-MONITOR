@@ -1,22 +1,12 @@
+import { useState } from 'react';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 
-import { useState } from "react";
-import {
-  Link,
-  Navigate,
-  useLocation,
-  useNavigate,
-} from "react-router";
+import { ArrowRight, Mail, LockKeyhole } from 'lucide-react';
 
-import {
-  ArrowRight,
-  Mail,
-  LockKeyhole,
-} from "lucide-react";
-
-import { useAuth } from "../contexts/AuthContext";
-import AuthShell from "../components/auth/AuthShell";
-import SocialLoginButtons from "../components/auth/SocialLoginButtons";
-import AuthField from "../components/auth/AuthField";
+import { useAuth } from '../contexts/AuthContext';
+import AuthShell from '../components/auth/AuthShell';
+import SocialLoginButtons from '../components/auth/SocialLoginButtons';
+import AuthField from '../components/auth/AuthField';
 
 export default function Login() {
   const { status, login } = useAuth();
@@ -24,17 +14,17 @@ export default function Login() {
   const navigate = useNavigate();
 
   const [form, setForm] = useState({
-    email: location.state?.email ?? "",
-    password: "",
+    email: location.state?.email ?? '',
+    password: '',
   });
 
-  const [error, setError] = useState("");
+  const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
   const [loading, setLoading] = useState(false);
 
-  const destination = location.state?.from || "/";
+  const destination = location.state?.from || '/';
 
-  if (status === "loading") {
+  if (status === 'loading') {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-surface text-muted">
         Restoring your session...
@@ -42,7 +32,7 @@ export default function Login() {
     );
   }
 
-  if (status === "authenticated") {
+  if (status === 'authenticated') {
     return <Navigate to={destination} replace />;
   }
 
@@ -54,7 +44,7 @@ export default function Login() {
       [name]: value,
     }));
 
-    setError("");
+    setError('');
     setFieldErrors((prev) => ({
       ...prev,
       [name]: undefined,
@@ -67,14 +57,14 @@ export default function Login() {
     if (loading) return;
 
     setLoading(true);
-    setError("");
+    setError('');
     setFieldErrors({});
 
     try {
       await login(form);
       navigate(destination, { replace: true });
     } catch (err) {
-      setError(err.message ?? "Login failed.");
+      setError(err.message ?? 'Login failed.');
       setFieldErrors(err.details?.fieldErrors ?? {});
     } finally {
       setLoading(false);
@@ -82,24 +72,14 @@ export default function Login() {
   }
 
   return (
-    <AuthShell
-      title="Welcome back"
-      subtitle="Sign in to your API Monitor workspace"
-    >
+    <AuthShell title="Welcome back" subtitle="Sign in to your API Monitor workspace">
       {location.state?.registered && (
-        <div
-          role="status"
-          className="mb-5 rounded-lg border border-up/30 bg-up/10 px-4 py-3 text-sm text-up"
-        >
+        <div role="status" className="mb-5 rounded-lg border border-up/30 bg-up/10 px-4 py-3 text-sm text-up">
           Account created successfully. Please sign in.
         </div>
       )}
 
-      <form
-        noValidate
-        onSubmit={handleSubmit}
-        className="space-y-5"
-      >
+      <form noValidate onSubmit={handleSubmit} className="space-y-5">
         {error && (
           <div
             role="alert"
@@ -144,21 +124,16 @@ export default function Login() {
           disabled={loading}
           className="flex w-full items-center justify-center gap-2 rounded-lg bg-brand px-4 py-3 text-sm font-semibold text-white transition hover:bg-brand-hover disabled:opacity-60"
         >
-          {loading ? "Signing in..." : "Sign in"}
-          {!loading && (
-            <ArrowRight aria-hidden="true" size={17} />
-          )}
+          {loading ? 'Signing in...' : 'Sign in'}
+          {!loading && <ArrowRight aria-hidden="true" size={17} />}
         </button>
       </form>
 
       <SocialLoginButtons />
 
       <p className="mt-6 text-center text-sm text-muted">
-        Don't have an account?{" "}
-        <Link
-          to="/register"
-          className="font-medium text-brand hover:underline"
-        >
+        Don't have an account?{' '}
+        <Link to="/register" className="font-medium text-brand hover:underline">
           Create account
         </Link>
       </p>

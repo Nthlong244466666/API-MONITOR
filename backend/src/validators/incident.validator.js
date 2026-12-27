@@ -1,12 +1,14 @@
 import { z } from 'zod';
 import { HttpError } from '../utils/HttpError.js';
 
-const listSchema = z.object({
-  status: z.enum(['OPEN', 'RESOLVED']).optional(),
-  monitorId: z.uuid().optional(),
-  limit: z.coerce.number().int().min(1).max(50).default(20),
-  cursor: z.uuid().optional(),
-}).strict();
+const listSchema = z
+  .object({
+    status: z.enum(['OPEN', 'RESOLVED']).optional(),
+    monitorId: z.uuid().optional(),
+    limit: z.coerce.number().int().min(1).max(50).default(20),
+    cursor: z.uuid().optional(),
+  })
+  .strict();
 
 export function parseIncidentId(value) {
   const result = z.uuid().safeParse(value);

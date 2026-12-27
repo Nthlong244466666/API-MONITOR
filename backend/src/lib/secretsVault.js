@@ -18,14 +18,18 @@ function key() {
   if (raw === cachedKeyText && cachedKey) return cachedKey;
   // 32 random bytes represented by exactly 64 hex digits. Never accept weak strings.
   if (typeof raw !== 'string' || !/^[a-f0-9]{64}$/i.test(raw)) {
-    throw new SecretsConfigError('API_MONITOR_SECRETS_KEY must be a 64-character hex string (32 random bytes)');
+    throw new SecretsConfigError(
+      'API_MONITOR_SECRETS_KEY must be a 64-character hex string (32 random bytes)',
+    );
   }
   cachedKeyText = raw;
   cachedKey = Buffer.from(raw, 'hex');
   return cachedKey;
 }
 
-export function assertSecretsConfigured() { key(); }
+export function assertSecretsConfigured() {
+  key();
+}
 export function isEncrypted(value) {
   return typeof value === 'string' && value.startsWith(PREFIX);
 }
@@ -64,7 +68,8 @@ export function encryptHeaders(headers, requestId) {
 
 export function decryptHeaders(headers, requestId) {
   if (headers == null) return headers;
-  if (typeof headers !== 'object' || Array.isArray(headers)) throw new SecretsConfigError('Invalid stored request headers');
+  if (typeof headers !== 'object' || Array.isArray(headers))
+    throw new SecretsConfigError('Invalid stored request headers');
   if (!Object.hasOwn(headers, FIELD_MARKER)) return headers; // legacy plaintext
   const keys = Object.keys(headers);
   if (keys.length !== 1 || typeof headers[FIELD_MARKER] !== 'string' || !isEncrypted(headers[FIELD_MARKER])) {
@@ -72,7 +77,8 @@ export function decryptHeaders(headers, requestId) {
   }
   try {
     const decoded = JSON.parse(decryptField(headers[FIELD_MARKER], requestId, 'headers'));
-    if (!decoded || typeof decoded !== 'object' || Array.isArray(decoded)) throw new Error('Invalid JSON object');
+    if (!decoded || typeof decoded !== 'object' || Array.isArray(decoded))
+      throw new Error('Invalid JSON object');
     return decoded;
   } catch (error) {
     if (error instanceof SecretsConfigError) throw error;
@@ -81,7 +87,12 @@ export function decryptHeaders(headers, requestId) {
 }
 
 export function containsEncryptedHeaders(headers) {
-  return headers != null && typeof headers === 'object' && !Array.isArray(headers) && Object.hasOwn(headers, FIELD_MARKER);
+  return (
+    headers != null &&
+    typeof headers === 'object' &&
+    !Array.isArray(headers) &&
+    Object.hasOwn(headers, FIELD_MARKER)
+  );
 }
 
 // Do not return URL query values through CRUD. Updates use the unredacted stored
@@ -93,7 +104,7 @@ export function publicUrl(storedUrl, requestId) {
   const hasQuery = Boolean(u.search);
   u.search = '';
   u.hash = '';
-  return { url: hasQuery ? u.toString() : (plain.includes('#') ? u.toString() : plain), hasQuery };
+  return { url: hasQuery ? u.toString() : plain.includes('#') ? u.toString() : plain, hasQuery };
 }
 
 export function encryptedRequestFields(requestId, { url, headers, body }) {

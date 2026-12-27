@@ -12,11 +12,23 @@ export function geminiErrorCode(status) {
 
 export async function geminiFetch(endpoint, options) {
   let address;
-  try { address = new URL(endpoint); } catch { throw new TypeError('Invalid Gemini endpoint'); }
+  try {
+    address = new URL(endpoint);
+  } catch {
+    throw new TypeError('Invalid Gemini endpoint');
+  }
   // Never send an API key to any user-supplied hostname or arbitrary path.
-  if (address.protocol !== 'https:' || address.hostname !== ALLOWED_HOST ||
-      address.port || address.username || address.password || address.search || address.hash ||
-      !MODEL_PATH.test(address.pathname) || options?.method !== 'POST') {
+  if (
+    address.protocol !== 'https:' ||
+    address.hostname !== ALLOWED_HOST ||
+    address.port ||
+    address.username ||
+    address.password ||
+    address.search ||
+    address.hash ||
+    !MODEL_PATH.test(address.pathname) ||
+    options?.method !== 'POST'
+  ) {
     throw new TypeError('Untrusted Gemini endpoint');
   }
   // Do not change response, timeout, payload or status handling of the caller.

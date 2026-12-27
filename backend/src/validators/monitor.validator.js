@@ -7,24 +7,35 @@ const positive = z.number().int().min(1).max(20);
 const intervalSeconds = z.number().int().min(MIN_INTERVAL_SECONDS).max(MAX_INTERVAL_SECONDS);
 const timeoutMs = z.number().int().min(1000).max(MAX_MONITOR_TIMEOUT_MS);
 
-export const createMonitorSchema = z.object({
-  requestId: z.uuid(), name,
-  intervalSeconds: intervalSeconds.default(300),
-  timeoutMs: timeoutMs.default(10000),
-  failureThreshold: positive.default(3),
-  recoveryThreshold: positive.default(2),
-  isEnabled: z.boolean().default(true),
-}).strict();
-export const updateMonitorSchema = z.object({
-  name: name.optional(), intervalSeconds: intervalSeconds.optional(),
-  timeoutMs: timeoutMs.optional(), failureThreshold: positive.optional(),
-  recoveryThreshold: positive.optional(), isEnabled: z.boolean().optional(),
-}).strict().refine((data) => Object.keys(data).length > 0);
+export const createMonitorSchema = z
+  .object({
+    requestId: z.uuid(),
+    name,
+    intervalSeconds: intervalSeconds.default(300),
+    timeoutMs: timeoutMs.default(10000),
+    failureThreshold: positive.default(3),
+    recoveryThreshold: positive.default(2),
+    isEnabled: z.boolean().default(true),
+  })
+  .strict();
+export const updateMonitorSchema = z
+  .object({
+    name: name.optional(),
+    intervalSeconds: intervalSeconds.optional(),
+    timeoutMs: timeoutMs.optional(),
+    failureThreshold: positive.optional(),
+    recoveryThreshold: positive.optional(),
+    isEnabled: z.boolean().optional(),
+  })
+  .strict()
+  .refine((data) => Object.keys(data).length > 0);
 
-export const checksQuerySchema = z.object({
-  limit: z.coerce.number().int().min(1).max(50).default(20),
-  cursor: z.uuid().optional(),
-}).strict();
+export const checksQuerySchema = z
+  .object({
+    limit: z.coerce.number().int().min(1).max(50).default(20),
+    cursor: z.uuid().optional(),
+  })
+  .strict();
 
 export function parseMonitorId(value) {
   const result = z.uuid().safeParse(value);

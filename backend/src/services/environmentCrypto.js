@@ -8,14 +8,21 @@ function encryptionKey() {
   if (raw.length !== 32 || raw.toString('base64') !== value) return null;
   return raw;
 }
-export function encryptionReady() { return Boolean(encryptionKey()); }
+export function encryptionReady() {
+  return Boolean(encryptionKey());
+}
 export function encryptVariable(value) {
   const key = encryptionKey();
-  if (!key) throw Object.assign(new Error('Chưa cấu hình ENVIRONMENT_ENCRYPTION_KEY (32 byte base64).'), { code: 'ENV_KEY_MISSING' });
+  if (!key)
+    throw Object.assign(new Error('Chưa cấu hình ENVIRONMENT_ENCRYPTION_KEY (32 byte base64).'), {
+      code: 'ENV_KEY_MISSING',
+    });
   const iv = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', key, iv);
   const ciphertext = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()]);
-  return [iv.toString('base64'), cipher.getAuthTag().toString('base64'), ciphertext.toString('base64')].join('.');
+  return [iv.toString('base64'), cipher.getAuthTag().toString('base64'), ciphertext.toString('base64')].join(
+    '.',
+  );
 }
 export function decryptVariable(payload) {
   const key = encryptionKey();

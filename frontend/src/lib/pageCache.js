@@ -10,7 +10,10 @@ export function putPageCache(account, key, value) {
   if (!account) return;
   const id = String(account);
   let bucket = accounts.get(id);
-  if (!bucket) { bucket = new Map(); accounts.set(id, bucket); }
+  if (!bucket) {
+    bucket = new Map();
+    accounts.set(id, bucket);
+  }
   if (bucket.has(key)) bucket.delete(key);
   bucket.set(key, value);
   while (bucket.size > LIMIT_PER_ACCOUNT) bucket.delete(bucket.keys().next().value);

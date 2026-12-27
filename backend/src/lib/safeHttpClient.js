@@ -7,9 +7,21 @@ export const EXECUTION_TIMEOUT_MS = 10_000;
 export const MAX_RESPONSE_BYTES = 1_048_576;
 
 const FORBIDDEN_HEADERS = new Set([
-  'host','connection','proxy-connection','proxy-authorization','proxy-authenticate',
-  'transfer-encoding','content-length','keep-alive','upgrade','te','trailer','expect',
-  'accept-encoding','via','forwarded',
+  'host',
+  'connection',
+  'proxy-connection',
+  'proxy-authorization',
+  'proxy-authenticate',
+  'transfer-encoding',
+  'content-length',
+  'keep-alive',
+  'upgrade',
+  'te',
+  'trailer',
+  'expect',
+  'accept-encoding',
+  'via',
+  'forwarded',
 ]);
 
 export function checkedHeaders(input) {
@@ -20,10 +32,18 @@ export function checkedHeaders(input) {
   const output = { accept: 'application/json, text/plain, */*', 'accept-encoding': 'identity' };
   for (const [name, value] of entries) {
     const lower = name.toLowerCase();
-    if (!/^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,128}$/.test(name) ||
-      FORBIDDEN_HEADERS.has(lower) || lower.startsWith('proxy-') || lower.startsWith('x-forwarded-') ||
-      typeof value !== 'string' || value.length > 8192 || /[\r\n\0]/.test(value)) {
-      throw Object.assign(new Error('Unsupported or unsafe request header'), { code: 'INVALID_REQUEST_CONFIG' });
+    if (
+      !/^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,128}$/.test(name) ||
+      FORBIDDEN_HEADERS.has(lower) ||
+      lower.startsWith('proxy-') ||
+      lower.startsWith('x-forwarded-') ||
+      typeof value !== 'string' ||
+      value.length > 8192 ||
+      /[\r\n\0]/.test(value)
+    ) {
+      throw Object.assign(new Error('Unsupported or unsafe request header'), {
+        code: 'INVALID_REQUEST_CONFIG',
+      });
     }
     output[lower] = value;
   }
@@ -34,8 +54,14 @@ export function checkedHeaders(input) {
 // global 10s deadline. No retry is permitted once the HTTP connection is ready.
 const CONNECT_ATTEMPT_MS = 2_000;
 const RETRYABLE_CONNECT_ERRORS = new Set([
-  'CONNECT_ATTEMPT_TIMEOUT', 'ECONNREFUSED', 'EHOSTUNREACH', 'ENETUNREACH',
-  'ETIMEDOUT', 'ENETDOWN', 'EADDRNOTAVAIL', 'ECONNRESET',
+  'CONNECT_ATTEMPT_TIMEOUT',
+  'ECONNREFUSED',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+  'ETIMEDOUT',
+  'ENETDOWN',
+  'EADDRNOTAVAIL',
+  'ECONNRESET',
 ]);
 
 function connectionError() {
@@ -62,47 +88,55 @@ function requestToAddress({ url, method, headers, requestBody, address, deadline
       error.retryBeforeConnected = !connected && !responseStarted;
       reject(error);
     };
-    const request = client.request({
-      protocol: url.protocol,
-      hostname,
-      port: url.port || (isHttps ? 443 : 80),
-      path: `${url.pathname}${url.search}`,
-      method,
-      headers,
-      agent: false,
-      autoSelectFamily: false,
-      signal: deadline,
-      timeout: timeoutMs,
-      maxHeaderSize: 16_384,
-      ...(isHttps && { rejectUnauthorized: true, servername: isIP(hostname) ? '' : hostname }),
-      lookup: (_name, _options, callback) => callback(null, address.address, address.family),
-    }, (response) => {
-      responseStarted = true;
-      cleanup();
-      const chunks = [];
-      let size = 0;
-      response.on('data', (chunk) => {
-        size += chunk.length;
-        if (size > MAX_RESPONSE_BYTES) {
-          request.destroy(Object.assign(new Error('Response size limit exceeded'), { code: 'RESPONSE_TOO_LARGE' }));
-        } else chunks.push(chunk);
-      });
-      response.on('end', () => {
-        if (settled) return;
-        settled = true;
+    const request = client.request(
+      {
+        protocol: url.protocol,
+        hostname,
+        port: url.port || (isHttps ? 443 : 80),
+        path: `${url.pathname}${url.search}`,
+        method,
+        headers,
+        agent: false,
+        autoSelectFamily: false,
+        signal: deadline,
+        timeout: timeoutMs,
+        maxHeaderSize: 16_384,
+        ...(isHttps && { rejectUnauthorized: true, servername: isIP(hostname) ? '' : hostname }),
+        lookup: (_name, _options, callback) => callback(null, address.address, address.family),
+      },
+      (response) => {
+        responseStarted = true;
         cleanup();
-        resolve({
-          statusCode: response.statusCode ?? null,
-          responseHeaders: response.headers,
-          responseBody: Buffer.concat(chunks).toString('utf8'),
+        const chunks = [];
+        let size = 0;
+        response.on('data', (chunk) => {
+          size += chunk.length;
+          if (size > MAX_RESPONSE_BYTES) {
+            request.destroy(
+              Object.assign(new Error('Response size limit exceeded'), { code: 'RESPONSE_TOO_LARGE' }),
+            );
+          } else chunks.push(chunk);
         });
-      });
-      response.on('error', rejectOnce);
-    });
+        response.on('end', () => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          resolve({
+            statusCode: response.statusCode ?? null,
+            responseHeaders: response.headers,
+            responseBody: Buffer.concat(chunks).toString('utf8'),
+          });
+        });
+        response.on('error', rejectOnce);
+      },
+    );
 
     request.on('socket', (socket) => {
       const readyEvent = isHttps ? 'secureConnect' : 'connect';
-      socket.once(readyEvent, () => { connected = true; cleanup(); });
+      socket.once(readyEvent, () => {
+        connected = true;
+        cleanup();
+      });
       // The timer covers only connection establishment, not server processing.
       connectionTimer = setTimeout(() => request.destroy(connectionError()), CONNECT_ATTEMPT_MS);
       connectionTimer.unref?.();
@@ -115,7 +149,13 @@ function requestToAddress({ url, method, headers, requestBody, address, deadline
   });
 }
 
-export async function safeHttpRequest({ url: rawUrl, method, headers, body, timeoutMs = EXECUTION_TIMEOUT_MS }) {
+export async function safeHttpRequest({
+  url: rawUrl,
+  method,
+  headers,
+  body,
+  timeoutMs = EXECUTION_TIMEOUT_MS,
+}) {
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 30000) {
     throw Object.assign(new Error('Invalid timeout'), { code: 'INVALID_REQUEST_CONFIG' });
   }
@@ -139,7 +179,15 @@ export async function safeHttpRequest({ url: rawUrl, method, headers, body, time
   for (const address of addresses) {
     if (deadline.aborted) break;
     try {
-      const result = await requestToAddress({ url, method, headers: requestHeaders, requestBody, address, deadline, timeoutMs });
+      const result = await requestToAddress({
+        url,
+        method,
+        headers: requestHeaders,
+        requestBody,
+        address,
+        deadline,
+        timeoutMs,
+      });
       return { ...result, responseTimeMs: Math.round(performance.now() - started) };
     } catch (error) {
       lastError = error;

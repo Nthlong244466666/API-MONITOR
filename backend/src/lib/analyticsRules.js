@@ -32,8 +32,8 @@ export function fillTimeBuckets(window, checks = [], incidents = []) {
   const step = window.bucketSeconds * 1000;
   const start = Math.floor(window.from.getTime() / step) * step;
   const end = Math.floor(window.to.getTime() / step) * step;
-  const checkMap = new Map(checks.map(row => [new Date(row.bucket).getTime(), row]));
-  const incidentMap = new Map(incidents.map(row => [new Date(row.bucket).getTime(), row]));
+  const checkMap = new Map(checks.map((row) => [new Date(row.bucket).getTime(), row]));
+  const incidentMap = new Map(incidents.map((row) => [new Date(row.bucket).getTime(), row]));
   const points = [];
   for (let ts = start; ts <= end; ts += step) {
     const c = checkMap.get(ts);
@@ -59,7 +59,10 @@ export function summarizeMonitorGroups(groups) {
   for (const row of groups) {
     const n = Number(row._count?._all ?? 0);
     result.total += n;
-    if (!row.isEnabled) { result.disabled += n; continue; }
+    if (!row.isEnabled) {
+      result.disabled += n;
+      continue;
+    }
     result.enabled += n;
     if (row.status === 'UP') result.up += n;
     else if (row.status === 'DOWN') result.down += n;

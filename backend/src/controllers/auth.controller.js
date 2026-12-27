@@ -1,26 +1,10 @@
+import { registerUser, loginUser, getUserById } from '../services/auth.service.js';
 
-import {
-  registerUser,
-  loginUser,
-  getUserById,
-} from "../services/auth.service.js";
+import { rotateSession, revokeSession } from '../services/session.service.js';
 
-import {
-  rotateSession,
-  revokeSession,
-} from "../services/session.service.js";
+import { REFRESH_COOKIE_NAME, setRefreshCookie, clearRefreshCookie } from '../utils/refreshToken.js';
 
-import {
-  REFRESH_COOKIE_NAME,
-  setRefreshCookie,
-  clearRefreshCookie,
-} from "../utils/refreshToken.js";
-
-import {
-  registerSchema,
-  loginSchema,
-  validateBody,
-} from "../validators/auth.validator.js";
+import { registerSchema, loginSchema, validateBody } from '../validators/auth.validator.js';
 
 export async function register(req, res) {
   const data = validateBody(registerSchema, req.body ?? {});
@@ -36,11 +20,7 @@ export async function login(req, res) {
   const data = validateBody(loginSchema, req.body ?? {});
   const result = await loginUser(data);
 
-  setRefreshCookie(
-    res,
-    result.refreshToken,
-    result.expiresAt
-  );
+  setRefreshCookie(res, result.refreshToken, result.expiresAt);
 
   return res.status(200).json({
     success: true,
@@ -57,11 +37,7 @@ export async function refresh(req, res) {
 
   const result = await rotateSession(token);
 
-  setRefreshCookie(
-    res,
-    result.refreshToken,
-    result.expiresAt
-  );
+  setRefreshCookie(res, result.refreshToken, result.expiresAt);
 
   return res.status(200).json({
     success: true,
@@ -70,15 +46,11 @@ export async function refresh(req, res) {
 }
 
 // Lỗi có cấu trúc, không tiết lộ chi tiết phiên.
-import { HttpError } from "../utils/HttpError.js";
+import { HttpError } from '../utils/HttpError.js';
 
 class ErrorlessAuthError extends HttpError {
   constructor() {
-    super(
-      401,
-      "INVALID_REFRESH_TOKEN",
-      "Session is invalid or expired"
-    );
+    super(401, 'INVALID_REFRESH_TOKEN', 'Session is invalid or expired');
   }
 }
 

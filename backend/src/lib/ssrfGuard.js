@@ -10,11 +10,21 @@ export class UnsafeTargetError extends Error {
 }
 
 const BLOCKED_V4 = [
-  ['0.0.0.0',8], ['10.0.0.0',8], ['100.64.0.0',10],
-  ['127.0.0.0',8], ['169.254.0.0',16], ['172.16.0.0',12],
-  ['192.0.0.0',24], ['192.0.2.0',24], ['192.88.99.0',24],
-  ['192.168.0.0',16], ['198.18.0.0',15], ['198.51.100.0',24],
-  ['203.0.113.0',24], ['224.0.0.0',4], ['240.0.0.0',4],
+  ['0.0.0.0', 8],
+  ['10.0.0.0', 8],
+  ['100.64.0.0', 10],
+  ['127.0.0.0', 8],
+  ['169.254.0.0', 16],
+  ['172.16.0.0', 12],
+  ['192.0.0.0', 24],
+  ['192.0.2.0', 24],
+  ['192.88.99.0', 24],
+  ['192.168.0.0', 16],
+  ['198.18.0.0', 15],
+  ['198.51.100.0', 24],
+  ['203.0.113.0', 24],
+  ['224.0.0.0', 4],
+  ['240.0.0.0', 4],
 ];
 
 function ipv4BigInt(ip) {
@@ -34,15 +44,13 @@ function ipv6BigInt(ip) {
   const count = left.length + right.length;
   if (halves.length === 1 && count !== 8) return null;
   if (halves.length === 2 && count >= 8) return null;
-  const parts = halves.length === 2
-    ? [...left, ...Array(8 - count).fill('0'), ...right]
-    : left;
+  const parts = halves.length === 2 ? [...left, ...Array(8 - count).fill('0'), ...right] : left;
   return parts.reduce((n, p) => (n << 16n) | BigInt(parseInt(p, 16)), 0n);
 }
 
 function inCidr(value, network, bits, width) {
   const shift = BigInt(width - bits);
-  return (value >> shift) === (network >> shift);
+  return value >> shift === network >> shift;
 }
 
 export function isPublicIp(address) {
@@ -76,15 +84,21 @@ function hostnameAllowed(hostname) {
   if (host.length > 253 || !host.includes('.')) return false;
   if (/(^|\.)(localhost|local|internal|test|invalid|onion|home|lan)$/.test(host)) return false;
   if (host.endsWith('.home.arpa') || host.endsWith('.localhost')) return false;
-  return host.split('.').every((label) =>
-    label.length > 0 && label.length <= 63 && /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label)
-  );
+  return host
+    .split('.')
+    .every(
+      (label) => label.length > 0 && label.length <= 63 && /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label),
+    );
 }
 
 export function validateTargetUrl(rawUrl) {
   if (typeof rawUrl !== 'string' || rawUrl.length > 2048) throw new UnsafeTargetError();
   let url;
-  try { url = new URL(rawUrl); } catch { throw new UnsafeTargetError('Invalid HTTP URL'); }
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    throw new UnsafeTargetError('Invalid HTTP URL');
+  }
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
     throw new UnsafeTargetError('Only HTTP(S) URLs without embedded credentials are allowed');
   }
@@ -103,8 +117,11 @@ export async function resolvePublicAddresses(hostname, resolver = systemLookup) 
     return [{ address: host, family: isIP(host) }];
   }
   let addresses;
-  try { addresses = await resolver(host, { all: true, order: 'verbatim' }); }
-  catch (error) { throw Object.assign(new Error('DNS resolution failed'), { code: 'DNS_ERROR', cause: error }); }
+  try {
+    addresses = await resolver(host, { all: true, order: 'verbatim' });
+  } catch (error) {
+    throw Object.assign(new Error('DNS resolution failed'), { code: 'DNS_ERROR', cause: error });
+  }
   if (!addresses.length || addresses.some(({ address }) => !isPublicIp(address))) {
     throw new UnsafeTargetError('DNS response contains non-public or invalid IP addresses');
   }
@@ -113,7 +130,9 @@ export async function resolvePublicAddresses(hostname, resolver = systemLookup) 
   // Dedupe and cap attempts so a large DNS response cannot consume unbounded work.
   const unique = new Map();
   for (const item of addresses) unique.set(`${item.family}:${item.address}`, item);
-  return [...unique.values()].sort((a, b) => a.family === b.family ? 0 : a.family === 4 ? -1 : 1).slice(0, 8);
+  return [...unique.values()]
+    .sort((a, b) => (a.family === b.family ? 0 : a.family === 4 ? -1 : 1))
+    .slice(0, 8);
 }
 
 // Kept for existing callers and unit tests that expect one vetted address.

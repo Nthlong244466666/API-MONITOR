@@ -1,6 +1,5 @@
-
-import { prisma } from "../lib/prisma.js";
-import { HttpError } from "../utils/HttpError.js";
+import { prisma } from '../lib/prisma.js';
+import { HttpError } from '../utils/HttpError.js';
 
 import {
   createRefreshToken,
@@ -8,19 +7,12 @@ import {
   hashRefreshToken,
   REFRESH_IDLE_MS,
   SESSION_ABSOLUTE_MS,
-} from "../utils/refreshToken.js";
+} from '../utils/refreshToken.js';
 
-import {
-  signAccessToken,
-  ACCESS_TOKEN_TTL_SECONDS,
-} from "../utils/jwt.js";
+import { signAccessToken, ACCESS_TOKEN_TTL_SECONDS } from '../utils/jwt.js';
 
 function invalidSession() {
-  return new HttpError(
-    401,
-    "INVALID_REFRESH_TOKEN",
-    "Session is invalid or expired"
-  );
+  return new HttpError(401, 'INVALID_REFRESH_TOKEN', 'Session is invalid or expired');
 }
 
 function publicAuthUser(user) {
@@ -34,7 +26,7 @@ function publicAuthUser(user) {
 async function authResponse(user) {
   return {
     accessToken: await signAccessToken(user.id),
-    tokenType: "Bearer",
+    tokenType: 'Bearer',
     expiresIn: ACCESS_TOKEN_TTL_SECONDS,
     user: publicAuthUser(user),
   };
@@ -44,13 +36,9 @@ export async function createSession(user) {
   const now = Date.now();
   const refresh = createRefreshToken();
 
-  const absoluteExpiresAt = new Date(
-    now + SESSION_ABSOLUTE_MS
-  );
+  const absoluteExpiresAt = new Date(now + SESSION_ABSOLUTE_MS);
 
-  const expiresAt = new Date(
-    Math.min(now + REFRESH_IDLE_MS, absoluteExpiresAt.getTime())
-  );
+  const expiresAt = new Date(Math.min(now + REFRESH_IDLE_MS, absoluteExpiresAt.getTime()));
 
   await prisma.authSession.create({
     data: {
@@ -89,23 +77,13 @@ export async function rotateSession(token) {
     },
   });
 
-  if (
-    !session ||
-    session.revokedAt ||
-    session.expiresAt <= now ||
-    session.absoluteExpiresAt <= now
-  ) {
+  if (!session || session.revokedAt || session.expiresAt <= now || session.absoluteExpiresAt <= now) {
     throw invalidSession();
   }
 
   const nextRefresh = createRefreshToken(sessionId);
 
-  const nextExpiresAt = new Date(
-    Math.min(
-      Date.now() + REFRESH_IDLE_MS,
-      session.absoluteExpiresAt.getTime()
-    )
-  );
+  const nextExpiresAt = new Date(Math.min(Date.now() + REFRESH_IDLE_MS, session.absoluteExpiresAt.getTime()));
 
   // Atomic compare-and-swap.
   // Chỉ token hiện tại mới có quyền xoay phiên.
@@ -126,11 +104,7 @@ export async function rotateSession(token) {
   if (result.count !== 1) {
     // Không xóa cookie ở nhánh này:
     // token khác có thể vừa thắng cuộc đua rotation.
-    throw new HttpError(
-      409,
-      "SESSION_ROTATED",
-      "Session was refreshed by another request"
-    );
+    throw new HttpError(409, 'SESSION_ROTATED', 'Session was refreshed by another request');
   }
 
   return {

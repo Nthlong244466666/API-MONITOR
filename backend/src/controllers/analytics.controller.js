@@ -1,5 +1,9 @@
 import { parseAnalyticsQuery } from '../validators/analytics.validator.js';
-import { analyticsOverview, analyticsTrends, analyticsRecentIncidents } from '../services/analytics.service.js';
+import {
+  analyticsOverview,
+  analyticsTrends,
+  analyticsRecentIncidents,
+} from '../services/analytics.service.js';
 
 function send(res, data) {
   res.setHeader('Cache-Control', 'no-store');

@@ -1,10 +1,18 @@
-import { validateRequestWorkspaceId, validateRequestProjectId, validateRequestId } from '../validators/request.validator.js';
+import {
+  validateRequestWorkspaceId,
+  validateRequestProjectId,
+  validateRequestId,
+} from '../validators/request.validator.js';
 import { validateHistoryQuery, validateExecutionId } from '../validators/history.validator.js';
 import { getExecutionHistory, getExecutionDetail } from '../services/history.service.js';
 
 function ctx(req) {
-  return [req.user.id, validateRequestWorkspaceId(req.params.workspaceId),
-    validateRequestProjectId(req.params.projectId), validateRequestId(req.params.requestId)];
+  return [
+    req.user.id,
+    validateRequestWorkspaceId(req.params.workspaceId),
+    validateRequestProjectId(req.params.projectId),
+    validateRequestId(req.params.requestId),
+  ];
 }
 function send(res, data) {
   res.setHeader('Cache-Control', 'no-store');

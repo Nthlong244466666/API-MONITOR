@@ -1,16 +1,13 @@
-# React + Vite
+# API Monitor — Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Giao diện React + Vite + Tailwind CSS cho hệ thống giám sát và kiểm thử API.
 
-Currently, two official plugins are available:
+```powershell
+cd frontend
+npm ci
+npm run dev
+```
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Để build và kiểm tra mã nguồn, chạy `npm run build` và `npm run lint`. Các lệnh gọi `/api` được Vite proxy tới backend đang chạy tại `127.0.0.1:3000`.
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Xem **[README gốc](../README.md)** và **[Bản đồ code](../BAN_DO_CODE.md)**.

@@ -1,7 +1,6 @@
-
-import { prisma } from "../lib/prisma.js";
-import { withSerializableTransaction } from "../lib/transaction.js";
-import { HttpError } from "../utils/HttpError.js";
+import { prisma } from '../lib/prisma.js';
+import { withSerializableTransaction } from '../lib/transaction.js';
+import { HttpError } from '../utils/HttpError.js';
 
 const MAX_WORKSPACES = 20;
 
@@ -18,20 +17,13 @@ const workspaceSelect = {
 };
 
 function notFound() {
-  return new HttpError(
-    404,
-    "WORKSPACE_NOT_FOUND",
-    "Workspace not found"
-  );
+  return new HttpError(404, 'WORKSPACE_NOT_FOUND', 'Workspace not found');
 }
 
 export async function listWorkspaces(userId) {
   return prisma.workspace.findMany({
     where: { ownerId: userId },
-    orderBy: [
-      { createdAt: "desc" },
-      { id: "desc" },
-    ],
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take: MAX_WORKSPACES,
     select: workspaceSelect,
   });
@@ -46,7 +38,7 @@ export async function getWorkspace(userId, workspaceId) {
     select: {
       ...workspaceSelect,
       projects: {
-        orderBy: { createdAt: "desc" },
+        orderBy: { createdAt: 'desc' },
         select: {
           id: true,
           name: true,
@@ -70,11 +62,7 @@ export async function createWorkspace(userId, name) {
     });
 
     if (count >= MAX_WORKSPACES) {
-      throw new HttpError(
-        409,
-        "WORKSPACE_LIMIT",
-        `You can create up to ${MAX_WORKSPACES} workspaces`
-      );
+      throw new HttpError(409, 'WORKSPACE_LIMIT', `You can create up to ${MAX_WORKSPACES} workspaces`);
     }
 
     return tx.workspace.create({
@@ -87,11 +75,7 @@ export async function createWorkspace(userId, name) {
   });
 }
 
-export async function updateWorkspace(
-  userId,
-  workspaceId,
-  name
-) {
+export async function updateWorkspace(userId, workspaceId, name) {
   const result = await prisma.workspace.updateMany({
     where: {
       id: workspaceId,
@@ -105,11 +89,7 @@ export async function updateWorkspace(
   return getWorkspace(userId, workspaceId);
 }
 
-export async function deleteWorkspace(
-  userId,
-  workspaceId,
-  confirmName
-) {
+export async function deleteWorkspace(userId, workspaceId, confirmName) {
   return withSerializableTransaction(async (tx) => {
     const workspace = await tx.workspace.findFirst({
       where: {
@@ -129,19 +109,11 @@ export async function deleteWorkspace(
     });
 
     if (count <= 1) {
-      throw new HttpError(
-        409,
-        "LAST_WORKSPACE",
-        "You must keep at least one workspace"
-      );
+      throw new HttpError(409, 'LAST_WORKSPACE', 'You must keep at least one workspace');
     }
 
     if (workspace.name !== confirmName) {
-      throw new HttpError(
-        400,
-        "CONFIRMATION_MISMATCH",
-        "Workspace name does not match"
-      );
+      throw new HttpError(400, 'CONFIRMATION_MISMATCH', 'Workspace name does not match');
     }
 
     const result = await tx.workspace.deleteMany({
@@ -153,11 +125,7 @@ export async function deleteWorkspace(
     });
 
     if (result.count !== 1) {
-      throw new HttpError(
-        409,
-        "WORKSPACE_CHANGED",
-        "Workspace changed. Please try again."
-      );
+      throw new HttpError(409, 'WORKSPACE_CHANGED', 'Workspace changed. Please try again.');
     }
 
     return {

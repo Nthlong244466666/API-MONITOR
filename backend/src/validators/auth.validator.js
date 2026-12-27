@@ -1,12 +1,7 @@
+import { z } from 'zod';
+import { HttpError } from '../utils/HttpError.js';
 
-import { z } from "zod";
-import { HttpError } from "../utils/HttpError.js";
-
-const emailField = z
-  .string()
-  .trim()
-  .toLowerCase()
-  .pipe(z.email().max(255));
+const emailField = z.string().trim().toLowerCase().pipe(z.email().max(255));
 
 export const registerSchema = z
   .object({
@@ -27,15 +22,9 @@ export function validateBody(schema, body) {
   const result = schema.safeParse(body);
 
   if (!result.success) {
-    const { formErrors, fieldErrors } =
-      z.flattenError(result.error);
+    const { formErrors, fieldErrors } = z.flattenError(result.error);
 
-    throw new HttpError(
-      400,
-      "VALIDATION_ERROR",
-      "Invalid input data",
-      { fieldErrors, formErrors }
-    );
+    throw new HttpError(400, 'VALIDATION_ERROR', 'Invalid input data', { fieldErrors, formErrors });
   }
 
   return result.data;

@@ -1,41 +1,31 @@
+import { useState } from 'react';
+import { Link, Navigate, useNavigate } from 'react-router';
 
-import { useState } from "react";
-import {
-  Link,
-  Navigate,
-  useNavigate,
-} from "react-router";
+import { ArrowRight, Mail, LockKeyhole, UserRound } from 'lucide-react';
 
-import {
-  ArrowRight,
-  Mail,
-  LockKeyhole,
-  UserRound,
-} from "lucide-react";
+import { useAuth } from '../contexts/AuthContext';
+import { authService } from '../services/authService';
 
-import { useAuth } from "../contexts/AuthContext";
-import { authService } from "../services/authService";
-
-import AuthShell from "../components/auth/AuthShell";
-import SocialLoginButtons from "../components/auth/SocialLoginButtons";
-import AuthField from "../components/auth/AuthField";
+import AuthShell from '../components/auth/AuthShell';
+import SocialLoginButtons from '../components/auth/SocialLoginButtons';
+import AuthField from '../components/auth/AuthField';
 
 export default function Register() {
   const navigate = useNavigate();
   const { status } = useAuth();
 
   const [form, setForm] = useState({
-    name: "",
-    email: "",
-    password: "",
-    confirmPassword: "",
+    name: '',
+    email: '',
+    password: '',
+    confirmPassword: '',
   });
 
-  const [error, setError] = useState("");
+  const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
   const [loading, setLoading] = useState(false);
 
-  if (status === "loading") {
+  if (status === 'loading') {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-surface text-muted">
         Restoring your session...
@@ -43,7 +33,7 @@ export default function Register() {
     );
   }
 
-  if (status === "authenticated") {
+  if (status === 'authenticated') {
     return <Navigate to="/" replace />;
   }
 
@@ -55,7 +45,7 @@ export default function Register() {
       [name]: value,
     }));
 
-    setError("");
+    setError('');
     setFieldErrors((prev) => ({
       ...prev,
       [name]: undefined,
@@ -67,12 +57,12 @@ export default function Register() {
 
     if (loading) return;
 
-    setError("");
+    setError('');
     setFieldErrors({});
 
     if (form.password !== form.confirmPassword) {
       setFieldErrors({
-        confirmPassword: ["Passwords do not match."],
+        confirmPassword: ['Passwords do not match.'],
       });
       return;
     }
@@ -86,7 +76,7 @@ export default function Register() {
         password: form.password,
       });
 
-      navigate("/login", {
+      navigate('/login', {
         replace: true,
         state: {
           registered: true,
@@ -94,7 +84,7 @@ export default function Register() {
         },
       });
     } catch (err) {
-      setError(err.message ?? "Registration failed.");
+      setError(err.message ?? 'Registration failed.');
       setFieldErrors(err.details?.fieldErrors ?? {});
     } finally {
       setLoading(false);
@@ -103,53 +93,46 @@ export default function Register() {
 
   const fields = [
     {
-      name: "name",
-      label: "Full name",
+      name: 'name',
+      label: 'Full name',
       icon: UserRound,
-      type: "text",
-      autoComplete: "name",
-      placeholder: "Your name",
+      type: 'text',
+      autoComplete: 'name',
+      placeholder: 'Your name',
       maxLength: 100,
     },
     {
-      name: "email",
-      label: "Email address",
+      name: 'email',
+      label: 'Email address',
       icon: Mail,
-      type: "email",
-      autoComplete: "email",
-      placeholder: "you@example.com",
+      type: 'email',
+      autoComplete: 'email',
+      placeholder: 'you@example.com',
       maxLength: 255,
     },
     {
-      name: "password",
-      label: "Password",
+      name: 'password',
+      label: 'Password',
       icon: LockKeyhole,
-      type: "password",
-      autoComplete: "new-password",
-      placeholder: "At least 8 characters",
+      type: 'password',
+      autoComplete: 'new-password',
+      placeholder: 'At least 8 characters',
       maxLength: 128,
     },
     {
-      name: "confirmPassword",
-      label: "Confirm password",
+      name: 'confirmPassword',
+      label: 'Confirm password',
       icon: LockKeyhole,
-      type: "password",
-      autoComplete: "new-password",
-      placeholder: "Re-enter your password",
+      type: 'password',
+      autoComplete: 'new-password',
+      placeholder: 'Re-enter your password',
       maxLength: 128,
     },
   ];
 
   return (
-    <AuthShell
-      title="Create your account"
-      subtitle="Start monitoring your APIs"
-    >
-      <form
-        noValidate
-        onSubmit={handleSubmit}
-        className="space-y-4"
-      >
+    <AuthShell title="Create your account" subtitle="Start monitoring your APIs">
+      <form noValidate onSubmit={handleSubmit} className="space-y-4">
         {error && (
           <div
             role="alert"
@@ -177,21 +160,16 @@ export default function Register() {
           disabled={loading}
           className="flex w-full items-center justify-center gap-2 rounded-lg bg-brand px-4 py-3 text-sm font-semibold text-white transition hover:bg-brand-hover disabled:opacity-60"
         >
-          {loading ? "Creating account..." : "Create account"}
-          {!loading && (
-            <ArrowRight aria-hidden="true" size={17} />
-          )}
+          {loading ? 'Creating account...' : 'Create account'}
+          {!loading && <ArrowRight aria-hidden="true" size={17} />}
         </button>
       </form>
 
       <SocialLoginButtons />
 
       <p className="mt-6 text-center text-sm text-muted">
-        Already have an account?{" "}
-        <Link
-          to="/login"
-          className="font-medium text-brand hover:underline"
-        >
+        Already have an account?{' '}
+        <Link to="/login" className="font-medium text-brand hover:underline">
           Sign in
         </Link>
       </p>

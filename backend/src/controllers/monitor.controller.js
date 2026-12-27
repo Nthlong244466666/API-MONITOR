@@ -1,12 +1,30 @@
-import { createMonitorSchema, updateMonitorSchema, checksQuerySchema, parseMonitorId, parsePayload } from '../validators/monitor.validator.js';
-import { listMonitors, getMonitor, createMonitor, updateMonitor, deleteMonitor, listMonitorChecks, monitorStats } from '../services/monitor.service.js';
+import {
+  createMonitorSchema,
+  updateMonitorSchema,
+  checksQuerySchema,
+  parseMonitorId,
+  parsePayload,
+} from '../validators/monitor.validator.js';
+import {
+  listMonitors,
+  getMonitor,
+  createMonitor,
+  updateMonitor,
+  deleteMonitor,
+  listMonitorChecks,
+  monitorStats,
+} from '../services/monitor.service.js';
 
 function send(res, data, status = 200) {
   res.setHeader('Cache-Control', 'no-store');
   return res.status(status).json({ success: true, data });
 }
-export async function index(req, res) { return send(res, await listMonitors(req.user.id)); }
-export async function show(req, res) { return send(res, await getMonitor(req.user.id, parseMonitorId(req.params.monitorId))); }
+export async function index(req, res) {
+  return send(res, await listMonitors(req.user.id));
+}
+export async function show(req, res) {
+  return send(res, await getMonitor(req.user.id, parseMonitorId(req.params.monitorId)));
+}
 export async function store(req, res) {
   const data = parsePayload(createMonitorSchema, req.body);
   return send(res, await createMonitor(req.user.id, data), 201);

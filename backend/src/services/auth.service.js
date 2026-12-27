@@ -1,9 +1,8 @@
+import argon2 from 'argon2';
 
-import argon2 from "argon2";
-
-import { prisma } from "../lib/prisma.js";
-import { HttpError } from "../utils/HttpError.js";
-import { createSession } from "./session.service.js";
+import { prisma } from '../lib/prisma.js';
+import { HttpError } from '../utils/HttpError.js';
+import { createSession } from './session.service.js';
 
 const publicUser = {
   id: true,
@@ -12,10 +11,7 @@ const publicUser = {
   createdAt: true,
 };
 
-const DUMMY_HASH = await argon2.hash(
-  "dummy-password-for-timing-protection",
-  { type: argon2.argon2id }
-);
+const DUMMY_HASH = await argon2.hash('dummy-password-for-timing-protection', { type: argon2.argon2id });
 
 export async function registerUser({ name, email, password }) {
   const existingUser = await prisma.user.findUnique({
@@ -24,11 +20,7 @@ export async function registerUser({ name, email, password }) {
   });
 
   if (existingUser) {
-    throw new HttpError(
-      409,
-      "EMAIL_EXISTS",
-      "Email already registered"
-    );
+    throw new HttpError(409, 'EMAIL_EXISTS', 'Email already registered');
   }
 
   const passwordHash = await argon2.hash(password, {
@@ -45,7 +37,7 @@ export async function registerUser({ name, email, password }) {
           create: {
             name: `${name}'s Workspace`,
             projects: {
-              create: { name: "My Project" },
+              create: { name: 'My Project' },
             },
           },
         },
@@ -53,12 +45,8 @@ export async function registerUser({ name, email, password }) {
       select: publicUser,
     });
   } catch (error) {
-    if (error.code === "P2002") {
-      throw new HttpError(
-        409,
-        "EMAIL_EXISTS",
-        "Email already registered"
-      );
+    if (error.code === 'P2002') {
+      throw new HttpError(409, 'EMAIL_EXISTS', 'Email already registered');
     }
 
     throw error;
@@ -70,17 +58,10 @@ export async function loginUser({ email, password }) {
     where: { email },
   });
 
-  const valid = await argon2.verify(
-    user?.passwordHash ?? DUMMY_HASH,
-    password
-  );
+  const valid = await argon2.verify(user?.passwordHash ?? DUMMY_HASH, password);
 
   if (!user || !valid) {
-    throw new HttpError(
-      401,
-      "INVALID_CREDENTIALS",
-      "Invalid email or password"
-    );
+    throw new HttpError(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
   }
 
   return createSession(user);
@@ -89,7 +70,7 @@ export async function loginUser({ email, password }) {
 export async function updateProfileName(userId, name) {
   // Scope writes to the authenticated user only; never accept userId from the body.
   const result = await prisma.user.updateMany({ where: { id: userId }, data: { name } });
-  if (result.count !== 1) throw new HttpError(401, "UNAUTHORIZED", "Account is unavailable");
+  if (result.count !== 1) throw new HttpError(401, 'UNAUTHORIZED', 'Account is unavailable');
   return prisma.user.findUnique({ where: { id: userId }, select: publicUser });
 }
 
@@ -100,13 +81,8 @@ export async function getUserById(id) {
   });
 
   if (!user) {
-    throw new HttpError(
-      401,
-      "UNAUTHORIZED",
-      "Account is unavailable"
-    );
+    throw new HttpError(401, 'UNAUTHORIZED', 'Account is unavailable');
   }
 
   return user;
 }
-

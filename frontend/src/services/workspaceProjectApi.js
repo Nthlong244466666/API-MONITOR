@@ -1,14 +1,11 @@
-
-const BASE = "/workspaces";
+const BASE = '/workspaces';
 
 const encodeId = (id) => encodeURIComponent(id);
 
 export function createWorkspaceProjectApi(apiFetch) {
-  const workspaceUrl = (id) =>
-    `${BASE}/${encodeId(id)}`;
+  const workspaceUrl = (id) => `${BASE}/${encodeId(id)}`;
 
-  const projectUrl = (workspaceId) =>
-    `${workspaceUrl(workspaceId)}/projects`;
+  const projectUrl = (workspaceId) => `${workspaceUrl(workspaceId)}/projects`;
 
   const workspaceApi = {
     list() {
@@ -17,21 +14,21 @@ export function createWorkspaceProjectApi(apiFetch) {
 
     create(name) {
       return apiFetch(BASE, {
-        method: "POST",
+        method: 'POST',
         body: { name },
       });
     },
 
     update(id, name) {
       return apiFetch(workspaceUrl(id), {
-        method: "PATCH",
+        method: 'PATCH',
         body: { name },
       });
     },
 
     remove(id, confirmName) {
       return apiFetch(workspaceUrl(id), {
-        method: "DELETE",
+        method: 'DELETE',
         body: { confirmName },
       });
     },
@@ -44,29 +41,23 @@ export function createWorkspaceProjectApi(apiFetch) {
 
     create(workspaceId, data) {
       return apiFetch(projectUrl(workspaceId), {
-        method: "POST",
+        method: 'POST',
         body: data,
       });
     },
 
     update(workspaceId, projectId, data) {
-      return apiFetch(
-        `${projectUrl(workspaceId)}/${encodeId(projectId)}`,
-        {
-          method: "PATCH",
-          body: data,
-        }
-      );
+      return apiFetch(`${projectUrl(workspaceId)}/${encodeId(projectId)}`, {
+        method: 'PATCH',
+        body: data,
+      });
     },
 
     remove(workspaceId, projectId, confirmName) {
-      return apiFetch(
-        `${projectUrl(workspaceId)}/${encodeId(projectId)}`,
-        {
-          method: "DELETE",
-          body: { confirmName },
-        }
-      );
+      return apiFetch(`${projectUrl(workspaceId)}/${encodeId(projectId)}`, {
+        method: 'DELETE',
+        body: { confirmName },
+      });
     },
   };
 

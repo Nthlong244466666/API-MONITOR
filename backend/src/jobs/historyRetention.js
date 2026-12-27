@@ -19,7 +19,13 @@ export function retentionConfig(env = process.env) {
   const enabled = env.HISTORY_RETENTION_ENABLED === 'true';
   if (env.HISTORY_RETENTION_ENABLED != null && !['true', 'false'].includes(env.HISTORY_RETENTION_ENABLED))
     throw new Error('HISTORY_RETENTION_ENABLED must be true or false');
-  const days = strictInt(env.HISTORY_RETENTION_DAYS, DEFAULT_DAYS, MIN_RETENTION_DAYS, 3650, 'HISTORY_RETENTION_DAYS');
+  const days = strictInt(
+    env.HISTORY_RETENTION_DAYS,
+    DEFAULT_DAYS,
+    MIN_RETENTION_DAYS,
+    3650,
+    'HISTORY_RETENTION_DAYS',
+  );
   const batch = strictInt(env.HISTORY_RETENTION_BATCH, DEFAULT_BATCH, 50, 5000, 'HISTORY_RETENTION_BATCH');
   const rounds = strictInt(env.HISTORY_RETENTION_ROUNDS, DEFAULT_ROUNDS, 1, 128, 'HISTORY_RETENTION_ROUNDS');
   if (enabled && env.HISTORY_RETENTION_BACKUP_CONFIRMED !== 'true')

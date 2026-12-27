@@ -1,6 +1,5 @@
-
-import { useEffect, useId, useRef, useState } from "react";
-import { AlertTriangle, X } from "lucide-react";
+import { useEffect, useId, useRef, useState } from 'react';
+import { AlertTriangle, X } from 'lucide-react';
 
 export default function ConfirmDialog({
   open,
@@ -15,7 +14,7 @@ export default function ConfirmDialog({
   const dialogRef = useRef(null);
   const inputRef = useRef(null);
 
-  const [value, setValue] = useState("");
+  const [value, setValue] = useState('');
 
   const titleId = useId();
   const descriptionId = useId();
@@ -26,7 +25,7 @@ export default function ConfirmDialog({
     if (!dialog) return;
 
     if (open && !dialog.open) {
-      setValue("");
+      setValue('');
       dialog.showModal();
       inputRef.current?.focus();
     }
@@ -75,16 +74,9 @@ export default function ConfirmDialog({
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
-          <AlertTriangle
-            size={22}
-            aria-hidden="true"
-            className="shrink-0 text-down"
-          />
+          <AlertTriangle size={22} aria-hidden="true" className="shrink-0 text-down" />
 
-          <h2
-            id={titleId}
-            className="text-lg font-semibold"
-          >
+          <h2 id={titleId} className="text-lg font-semibold">
             {title}
           </h2>
         </div>
@@ -100,22 +92,13 @@ export default function ConfirmDialog({
         </button>
       </div>
 
-      <p
-        id={descriptionId}
-        className="mt-4 text-sm leading-6 text-muted"
-      >
+      <p id={descriptionId} className="mt-4 text-sm leading-6 text-muted">
         {description}
       </p>
 
-      <form
-        onSubmit={handleSubmit}
-        className="mt-5 space-y-4"
-      >
+      <form onSubmit={handleSubmit} className="mt-5 space-y-4">
         <div>
-          <label
-            htmlFor={inputId}
-            className="mb-2 block text-sm text-ink"
-          >
+          <label htmlFor={inputId} className="mb-2 block text-sm text-ink">
             Type the following name to confirm:
           </label>
 
@@ -141,11 +124,8 @@ export default function ConfirmDialog({
         </div>
 
         {error && (
-          <p
-            role="alert"
-            className="rounded-lg border border-down/40 bg-down/10 p-3 text-sm text-down"
-          >
-            {error.message || "Delete failed."}
+          <p role="alert" className="rounded-lg border border-down/40 bg-down/10 p-3 text-sm text-down">
+            {error.message || 'Delete failed.'}
           </p>
         )}
 
@@ -164,7 +144,7 @@ export default function ConfirmDialog({
             disabled={!matches || loading}
             className="rounded-lg bg-down px-4 py-2 text-sm font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {loading ? "Deleting..." : "Delete"}
+            {loading ? 'Deleting...' : 'Delete'}
           </button>
         </div>
       </form>

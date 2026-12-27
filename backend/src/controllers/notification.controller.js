@@ -1,7 +1,9 @@
 import { parseNotificationId, parseNotificationQuery } from '../validators/notification.validator.js';
 import {
-  listNotifications, unreadNotificationCount,
-  markNotificationRead, markAllNotificationsRead,
+  listNotifications,
+  unreadNotificationCount,
+  markNotificationRead,
+  markAllNotificationsRead,
 } from '../services/notification.service.js';
 
 function send(res, data) {

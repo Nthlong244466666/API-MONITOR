@@ -1,17 +1,12 @@
-
-import { authRequest } from "./authService";
+import { authRequest } from './authService';
 
 let inflightRefresh = null;
 
-const LOCK_NAME = "api-monitor-auth-session";
+const LOCK_NAME = 'api-monitor-auth-session';
 
 export async function withSessionLock(callback) {
   if (navigator.locks?.request) {
-    return navigator.locks.request(
-      LOCK_NAME,
-      { mode: "exclusive" },
-      callback
-    );
+    return navigator.locks.request(LOCK_NAME, { mode: 'exclusive' }, callback);
   }
 
   // Fallback: vẫn hoạt động, nhưng không có
@@ -26,12 +21,12 @@ export function refreshSession() {
 
   const promise = withSessionLock(async () => {
     try {
-      return await authRequest("/refresh");
+      return await authRequest('/refresh');
     } catch (error) {
       // Nếu một tab khác vừa rotation trước,
       // đợi cookie mới được áp dụng rồi thử lại.
-      if (error.code === "SESSION_ROTATED") {
-        return authRequest("/refresh");
+      if (error.code === 'SESSION_ROTATED') {
+        return authRequest('/refresh');
       }
 
       throw error;
@@ -40,17 +35,19 @@ export function refreshSession() {
 
   inflightRefresh = promise;
 
-  void promise.finally(() => {
-    if (inflightRefresh === promise) {
-      inflightRefresh = null;
-    }
-  }).catch(() => {});
+  void promise
+    .finally(() => {
+      if (inflightRefresh === promise) {
+        inflightRefresh = null;
+      }
+    })
+    .catch(() => {});
 
   return promise;
 }
 
 export function logoutSession() {
   return withSessionLock(async () => {
-    return authRequest("/logout");
+    return authRequest('/logout');
   });
 }

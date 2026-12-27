@@ -1,11 +1,10 @@
-
 import {
   listRequests,
   getRequest,
   createRequest,
   updateRequest,
   deleteRequest,
-} from "../services/request.service.js";
+} from '../services/request.service.js';
 
 import {
   createRequestSchema,
@@ -15,7 +14,7 @@ import {
   validateRequestWorkspaceId,
   validateRequestProjectId,
   validateRequestId,
-} from "../validators/request.validator.js";
+} from '../validators/request.validator.js';
 
 function ids(req) {
   return {
@@ -48,30 +47,21 @@ export async function update(req, res) {
   const { workspaceId, projectId } = ids(req);
   const requestId = validateRequestId(req.params.requestId);
   const payload = validateRequestBody(updateRequestSchema, req.body ?? {});
-  const data = await updateRequest(
-    req.user.id,
-    workspaceId,
-    projectId,
-    requestId,
-    payload
-  );
+  const data = await updateRequest(req.user.id, workspaceId, projectId, requestId, payload);
   return res.status(200).json({ success: true, data });
 }
 
 export async function destroy(req, res) {
   const { workspaceId, projectId } = ids(req);
   const requestId = validateRequestId(req.params.requestId);
-  const { confirmName, confirmCascade } = validateRequestBody(
-    deleteRequestSchema,
-    req.body ?? {}
-  );
+  const { confirmName, confirmCascade } = validateRequestBody(deleteRequestSchema, req.body ?? {});
   const data = await deleteRequest(
     req.user.id,
     workspaceId,
     projectId,
     requestId,
     confirmName,
-    confirmCascade
+    confirmCascade,
   );
   return res.status(200).json({ success: true, data });
 }

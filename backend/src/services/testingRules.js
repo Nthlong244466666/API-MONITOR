@@ -8,7 +8,14 @@ export function summarizeSteps(steps) {
   const failed = steps.filter((s) => s.status === 'FAILED').length;
   const skipped = steps.filter((s) => s.status === 'SKIPPED').length;
   const canceled = steps.filter((s) => s.status === 'CANCELLED').length;
-  return { total: steps.length, passed, failed, skipped, canceled, completed: passed + failed + skipped + canceled };
+  return {
+    total: steps.length,
+    passed,
+    failed,
+    skipped,
+    canceled,
+    completed: passed + failed + skipped + canceled,
+  };
 }
 export function finalRunStatus(steps, cancelRequested) {
   if (cancelRequested) return 'CANCELLED';
@@ -25,25 +32,35 @@ export function safeAssertionResults(items) {
 // Compare by the immutable request identity, not by index: a collection may be
 // reordered or have steps added/removed between two runs.
 export function compareRuns(a, b) {
-  const x = summarizeSteps(a.steps), y = summarizeSteps(b.steps);
-  const latency = run => run.steps.reduce((sum, step) => sum + (step.responseTimeMs ?? 0), 0);
+  const x = summarizeSteps(a.steps),
+    y = summarizeSteps(b.steps);
+  const latency = (run) => run.steps.reduce((sum, step) => sum + (step.responseTimeMs ?? 0), 0);
   const before = new Map(a.steps.map((step, index) => [step.requestId ?? `legacy:${index}`, step]));
   const after = new Map(b.steps.map((step, index) => [step.requestId ?? `legacy:${index}`, step]));
   const ids = [...new Set([...before.keys(), ...after.keys()])];
   const steps = ids.map((requestId, i) => {
-    const first = before.get(requestId), second = after.get(requestId);
+    const first = before.get(requestId),
+      second = after.get(requestId);
     return {
-      position: i, requestId,
-      beforePosition: first?.position ?? null, afterPosition: second?.position ?? null,
+      position: i,
+      requestId,
+      beforePosition: first?.position ?? null,
+      afterPosition: second?.position ?? null,
       name: second?.name ?? first?.name ?? `Bước ${i + 1}`,
-      before: first?.status ?? 'NOT_PRESENT', after: second?.status ?? 'NOT_PRESENT',
-      beforeMs: first?.responseTimeMs ?? null, afterMs: second?.responseTimeMs ?? null,
+      before: first?.status ?? 'NOT_PRESENT',
+      after: second?.status ?? 'NOT_PRESENT',
+      beforeMs: first?.responseTimeMs ?? null,
+      afterMs: second?.responseTimeMs ?? null,
     };
   });
   return {
     first: { id: a.id, status: a.status, ...x, totalLatencyMs: latency(a) },
     second: { id: b.id, status: b.status, ...y, totalLatencyMs: latency(b) },
-    delta: { passed: y.passed - x.passed, failed: y.failed - x.failed, totalLatencyMs: latency(b) - latency(a) },
+    delta: {
+      passed: y.passed - x.passed,
+      failed: y.failed - x.failed,
+      totalLatencyMs: latency(b) - latency(a),
+    },
     steps,
   };
 }

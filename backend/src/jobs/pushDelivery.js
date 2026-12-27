@@ -25,7 +25,8 @@ export async function drainPushDeliveries() {
     });
     const deliveries = await prisma.pushDelivery.findMany({
       where: { status: 'PENDING', nextAttemptAt: { lte: now } },
-      orderBy: { createdAt: 'asc' }, take: 30,
+      orderBy: { createdAt: 'asc' },
+      take: 30,
       select: { id: true },
     });
     for (const row of deliveries) {
@@ -42,11 +43,18 @@ export async function drainPushDeliveries() {
       if (!task) continue;
       const attempt = task.attempts + 1;
       try {
-        await webpush.sendNotification({
-          endpoint: task.subscription.endpoint,
-          keys: { p256dh: task.subscription.p256dh, auth: task.subscription.auth },
-        }, JSON.stringify(pushPayload(task.notification)), { TTL: 3600, urgency: 'high', timeout: 15000 });
-        await prisma.pushDelivery.update({ where: { id: task.id }, data: { status: 'SENT', attempts: attempt, lockedAt: null, lastError: null } });
+        await webpush.sendNotification(
+          {
+            endpoint: task.subscription.endpoint,
+            keys: { p256dh: task.subscription.p256dh, auth: task.subscription.auth },
+          },
+          JSON.stringify(pushPayload(task.notification)),
+          { TTL: 3600, urgency: 'high', timeout: 15000 },
+        );
+        await prisma.pushDelivery.update({
+          where: { id: task.id },
+          data: { status: 'SENT', attempts: attempt, lockedAt: null, lastError: null },
+        });
       } catch (error) {
         const status = Number(error?.statusCode || 0);
         if ([404, 410].includes(status)) {
@@ -58,7 +66,9 @@ export async function drainPushDeliveries() {
         await prisma.pushDelivery.update({
           where: { id: task.id },
           data: {
-            status: terminal ? 'FAILED' : 'PENDING', attempts: attempt, lockedAt: null,
+            status: terminal ? 'FAILED' : 'PENDING',
+            attempts: attempt,
+            lockedAt: null,
             nextAttemptAt: new Date(Date.now() + retryDelayMs(attempt)),
             lastError: status ? `PUSH_HTTP_${status}` : 'PUSH_NETWORK_ERROR',
           },
@@ -67,7 +77,9 @@ export async function drainPushDeliveries() {
     }
   } catch (error) {
     console.error('[PUSH WORKER]', error?.message ?? error);
-  } finally { running = false; }
+  } finally {
+    running = false;
+  }
 }
 export function startPushDeliveryWorker() {
   if (workerTimer || !configure()) {
@@ -86,5 +98,5 @@ export async function stopPushDeliveryWorker() {
   workerTimer = null;
   // Allow an in-flight network call to finish, but bound shutdown time.
   const until = Date.now() + 20_000;
-  while (running && Date.now() < until) await new Promise(resolve => setTimeout(resolve, 100));
+  while (running && Date.now() < until) await new Promise((resolve) => setTimeout(resolve, 100));
 }
